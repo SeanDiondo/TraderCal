@@ -20,6 +20,7 @@ const Journal: React.FC = () => {
     return `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
   });
   const [chartView, setChartView] = useState<'weekly' | 'monthly'>('weekly');
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [formData, setFormData] = useState({
     date: '',
     pair: '',
@@ -249,7 +250,25 @@ const Journal: React.FC = () => {
     });
   };
 
+  // Pagination logic
+  const ITEMS_PER_PAGE = 10;
   const filteredTrades = getFilteredTrades();
+  const totalPages = Math.ceil(filteredTrades.length / ITEMS_PER_PAGE);
+  const paginatedTrades = filteredTrades.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  // Reset to page 1 when month changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    if (currentPage > Math.max(totalPages, 1)) {
+      setCurrentPage(Math.max(totalPages, 1));
+    }
+  }, [currentPage, totalPages]);
 
   // Calculate stats for filtered trades
   const calculateStats = (tradeList: Trade[]) => {
@@ -542,7 +561,7 @@ const Journal: React.FC = () => {
                 : 'No trades for this month. Select a different month or add a new trade.'}
             </div>
           ) : (
-            filteredTrades.map((trade) => (
+            paginatedTrades.map((trade) => (
               <div key={trade.id} className={`${styles.tradeCard} ${trade.pnlUsd >= 0 ? styles.profitCard : styles.lossCard}`}>
                 <div className={styles.tradeCardHeader}>
                   <div className={styles.tradePair}>{trade.pair}</div>
@@ -584,6 +603,29 @@ const Journal: React.FC = () => {
             ))
           )}
         </div>
+        {totalPages > 1 && (
+          <nav className={styles.pagination} aria-label="Trade pages">
+            <button
+              type="button"
+              className={styles.pageButton}
+              onClick={() => setCurrentPage(page => Math.max(page - 1, 1))}
+              disabled={currentPage === 1}
+            >
+              Previous
+            </button>
+            <span className={styles.pageStatus}>
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              className={styles.pageButton}
+              onClick={() => setCurrentPage(page => Math.min(page + 1, totalPages))}
+              disabled={currentPage === totalPages}
+            >
+              Next
+            </button>
+          </nav>
+        )}
       </div>
     </div>
   );
