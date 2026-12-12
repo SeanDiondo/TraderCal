@@ -1,18 +1,13 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import styles from "./styles/navbar.module.css";
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import styles from './styles/navbar.module.css';
 
 const Navbar: React.FC = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(localStorage.getItem('token')));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    setIsLoggedIn(!!token);
-  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -21,64 +16,89 @@ const Navbar: React.FC = () => {
       }
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsDropdownOpen(false);
+        setIsMobileMenuOpen(false);
+      }
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
+
+  const closeMenus = () => {
+    setIsDropdownOpen(false);
+    setIsMobileMenuOpen(false);
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setIsLoggedIn(false);
+    closeMenus();
     navigate('/');
-  };
-
-  const toggleMobileMenu = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
   };
 
   return (
     <header className={styles.header}>
       <div className={`container ${styles.row}`}>
-        <Link to="/" className={styles.logo} aria-label="TradeSmart">
-          <img src="/logo.png" alt="TradeSmart" style={{ maxWidth: '200px', height: '40px', objectFit: 'contain' }} />TraderCal
+        <Link to="/" className={styles.logo} aria-label="TraderCal home" onClick={closeMenus}>
+          <img src="/logo.png" alt="" />
+          <span>TraderCal</span>
         </Link>
-        
-        <button 
+
+        <button
+          type="button"
           className={styles.hamburger}
-          onClick={toggleMobileMenu}
-          aria-label="Toggle menu"
+          onClick={() => setIsMobileMenuOpen(open => !open)}
+          aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={isMobileMenuOpen}
+          aria-controls="primary-navigation"
         >
-          <span className={`${styles.hamburgerLine} ${isMobileMenuOpen ? styles.hamburgerLineOpen : ''}`}></span>
-          <span className={`${styles.hamburgerLine} ${isMobileMenuOpen ? styles.hamburgerLineOpen : ''}`}></span>
-          <span className={`${styles.hamburgerLine} ${isMobileMenuOpen ? styles.hamburgerLineOpen : ''}`}></span>
+          <span className={`${styles.hamburgerLine} ${isMobileMenuOpen ? styles.hamburgerLineOpen : ''}`} />
+          <span className={`${styles.hamburgerLine} ${isMobileMenuOpen ? styles.hamburgerLineOpen : ''}`} />
+          <span className={`${styles.hamburgerLine} ${isMobileMenuOpen ? styles.hamburgerLineOpen : ''}`} />
         </button>
 
-        <nav className={`${styles.nav} ${isMobileMenuOpen ? styles.navOpen : ''}`} aria-label="Primary">
-          <Link to="/" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
+        <nav
+          id="primary-navigation"
+          className={`${styles.nav} ${isMobileMenuOpen ? styles.navOpen : ''}`}
+          aria-label="Primary navigation"
+        >
+          <Link to="/" onClick={closeMenus}>Home</Link>
           <div className={styles.dropdown} ref={dropdownRef}>
-            <button 
+            <button
+              type="button"
               className={styles.dropdownToggle}
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              onClick={() => setIsDropdownOpen(open => !open)}
               aria-expanded={isDropdownOpen}
+              aria-controls="calculator-menu"
             >
               Calculator
-              <span className={`${styles.arrow} ${isDropdownOpen ? styles.arrowOpen : ''}`}>▼</span>
+              <span className={`${styles.arrow} ${isDropdownOpen ? styles.arrowOpen : ''}`} aria-hidden="true" />
             </button>
-            <div className={`${styles.dropdownMenu} ${isDropdownOpen ? styles.dropdownMenuOpen : ''}`}>
-              <Link to="/leverage-calculator" onClick={() => { setIsDropdownOpen(false); setIsMobileMenuOpen(false); }}>Leverage Calculator</Link>
-              <Link to="/calculator" onClick={() => { setIsDropdownOpen(false); setIsMobileMenuOpen(false); }}>Forex/Indices Calculator</Link>
+            <div
+              id="calculator-menu"
+              className={`${styles.dropdownMenu} ${isDropdownOpen ? styles.dropdownMenuOpen : ''}`}
+            >
+              <Link to="/leverage-calculator" onClick={closeMenus}>Leverage Calculator</Link>
+              <Link to="/calculator" onClick={closeMenus}>Forex/Indices Calculator</Link>
             </div>
           </div>
-          <Link to="/news" onClick={() => setIsMobileMenuOpen(false)}>News</Link>
-          {isLoggedIn && <Link to="/journal" onClick={() => setIsMobileMenuOpen(false)}>Journal</Link>}
-          <Link to="/contact" onClick={() => setIsMobileMenuOpen(false)}>Feedback</Link>
+          <Link to="/news" onClick={closeMenus}>News</Link>
+          {isLoggedIn && <Link to="/journal" onClick={closeMenus}>Journal</Link>}
+          <Link to="/contact" onClick={closeMenus}>Feedback</Link>
           {isLoggedIn ? (
-            <button onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} className={styles.logoutButton}>Logout</button>
+            <button type="button" onClick={handleLogout} className={styles.logoutButton}>Logout</button>
           ) : (
             <>
-              <Link to="/login" className={styles.authLink} onClick={() => setIsMobileMenuOpen(false)}>Login</Link>
-              <Link to="/register" className={styles.authLink} onClick={() => setIsMobileMenuOpen(false)}>Register</Link>
+              <Link to="/login" className={styles.authLink} onClick={closeMenus}>Login</Link>
+              <Link to="/register" className={styles.authLink} onClick={closeMenus}>Register</Link>
             </>
           )}
         </nav>
