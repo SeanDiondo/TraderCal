@@ -1,21 +1,10 @@
 import { db } from '../src/db/index.js';
 import { journal } from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import jwt from 'jsonwebtoken';
-
-function verifyToken(req: Request) {
-  const token = req.headers.get('authorization')?.replace('Bearer ', '');
-  if (!token) return null;
-  
-  try {
-    return jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key') as any;
-  } catch {
-    return null;
-  }
-}
+import { verifyAuthHeader } from '../src/server/auth.js';
 
 export async function GET(req: Request) {
-  const user = verifyToken(req);
+  const user = verifyAuthHeader(req.headers.get('authorization') ?? undefined);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
@@ -31,7 +20,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = verifyToken(req);
+  const user = verifyAuthHeader(req.headers.get('authorization') ?? undefined);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
@@ -41,12 +30,17 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { date, pair, pnlUsd, usdToPhp } = body;
 
+    if (typeof date !== 'string' || !date || typeof pair !== 'string' || !pair.trim() ||
+        !Number.isFinite(Number(pnlUsd)) || !Number.isFinite(Number(usdToPhp)) || Number(usdToPhp) <= 0) {
+      return Response.json({ success: false, message: 'Invalid journal entry' }, { status: 400 });
+    }
+
     const result = await db.insert(journal).values({
       userId: user.userId,
       date,
-      pair: pair.toUpperCase(),
-      pnlUsd: pnlUsd.toString(),
-      usdToPhp: usdToPhp.toString(),
+      pair: pair.trim().toUpperCase(),
+      pnlUsd: String(pnlUsd),
+      usdToPhp: String(usdToPhp),
     }).returning();
     
     return Response.json({ success: true, data: result[0] }, { status: 201 });

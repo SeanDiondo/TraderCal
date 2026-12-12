@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, text, timestamp, numeric } from 'drizzle-orm/pg-core';
+import { pgTable, serial, integer, varchar, text, timestamp, numeric } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -18,7 +18,7 @@ export const contacts = pgTable('contacts', {
 
 export const journal = pgTable('journal', {
   id: serial('id').primaryKey(),
-  userId: serial('user_id').references(() => users.id).notNull(),
+  userId: integer('user_id').references(() => users.id).notNull(),
   date: varchar('date', { length: 255 }).notNull(),
   pair: varchar('pair', { length: 255 }).notNull(),
   pnlUsd: numeric('pnl_usd', { precision: 10, scale: 2 }).notNull(),

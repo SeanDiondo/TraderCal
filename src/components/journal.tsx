@@ -10,6 +10,18 @@ interface Trade {
   usdToPhp: number;
 }
 
+interface JournalResponse {
+  success: boolean;
+  message?: string;
+  data: Array<{
+    id: number;
+    date: string;
+    pair: string;
+    pnlUsd: string;
+    usdToPhp: string;
+  }>;
+}
+
 const Journal: React.FC = () => {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -21,12 +33,27 @@ const Journal: React.FC = () => {
   });
   const [chartView, setChartView] = useState<'weekly' | 'monthly'>('weekly');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     date: '',
     pair: '',
     pnlUsd: '',
     usdToPhp: ''
   });
+
+  const parseTradeDate = (dateString: string) => {
+    const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match
+      ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      : new Date(dateString);
+  };
+
+  const formatDateInput = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
 
   // Load trades from API on mount
   useEffect(() => {
@@ -38,9 +65,9 @@ const Journal: React.FC = () => {
             'Authorization': `Bearer ${token}`,
           },
         });
-        const data = await response.json();
+        const data: JournalResponse = await response.json();
         if (data.success) {
-          const formattedTrades = data.data.map((trade: any) => ({
+          const formattedTrades = data.data.map((trade) => ({
             id: trade.id.toString(),
             date: trade.date,
             pair: trade.pair,
@@ -84,6 +111,7 @@ const Journal: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError(null);
     
     try {
       const token = localStorage.getItem('token');
@@ -103,23 +131,27 @@ const Journal: React.FC = () => {
             usdToPhp: usdToPhpRate,
           }),
         });
-        const data = await response.json();
-        if (data.success) {
-          setTrades(trades.map(trade => 
-            trade.id === editingId 
-              ? {
-                  ...trade,
-                  date: formData.date,
-                  pair: formData.pair.toUpperCase(),
-                  pnlUsd: parseFloat(formData.pnlUsd),
-                  usdToPhp: usdToPhpRate
-                }
-              : trade
-          ));
-          setEditingId(null);
-        } else if (data.message === 'Unauthorized') {
+        if (response.status === 401) {
           window.location.href = '/login';
+          return;
         }
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          setSaveError(data.message || 'Could not update the trade. Please try again.');
+          return;
+        }
+        setTrades(trades.map(trade =>
+          trade.id === editingId
+            ? {
+                ...trade,
+                date: formData.date,
+                pair: formData.pair.toUpperCase(),
+                pnlUsd: parseFloat(formData.pnlUsd),
+                usdToPhp: usdToPhpRate
+              }
+            : trade
+        ));
+        setEditingId(null);
       } else {
         // Add new trade via API
         const response = await fetch('/api/journal', {
@@ -135,19 +167,24 @@ const Journal: React.FC = () => {
             usdToPhp: usdToPhpRate,
           }),
         });
-        const data = await response.json();
-        if (data.success) {
-          const newTrade: Trade = {
-            id: data.data.id.toString(),
-            date: formData.date || new Date().toISOString().split('T')[0],
-            pair: formData.pair.toUpperCase(),
-            pnlUsd: parseFloat(formData.pnlUsd),
-            usdToPhp: usdToPhpRate
-          };
-          setTrades([newTrade, ...trades]);
-        } else if (data.message === 'Unauthorized') {
+        if (response.status === 401) {
           window.location.href = '/login';
+          return;
         }
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          setSaveError(data.message || 'Could not add the trade. Please try again.');
+          return;
+        }
+        const newTrade: Trade = {
+          id: data.data.id.toString(),
+          date: formData.date,
+          pair: formData.pair.toUpperCase(),
+          pnlUsd: parseFloat(formData.pnlUsd),
+          usdToPhp: usdToPhpRate
+        };
+        setTrades([newTrade, ...trades]);
+        setCurrentPage(1);
       }
 
       setFormData({
@@ -159,13 +196,14 @@ const Journal: React.FC = () => {
       setShowForm(false);
     } catch (error) {
       console.error('Error saving trade:', error);
+      setSaveError('Could not save the trade. Please check your connection and try again.');
     }
   };
 
   const addTrade = () => {
     setEditingId(null);
     setFormData({
-      date: new Date().toISOString().split('T')[0],
+      date: formatDateInput(new Date()),
       pair: '',
       pnlUsd: '',
       usdToPhp: usdToPhpRate.toString()
@@ -211,7 +249,7 @@ const Journal: React.FC = () => {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return parseTradeDate(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -223,7 +261,7 @@ const Journal: React.FC = () => {
     const monthCounts: { [key: string]: number } = {};
     
     trades.forEach(trade => {
-      const date = new Date(trade.date);
+      const date = parseTradeDate(trade.date);
       const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       monthCounts[monthKey] = (monthCounts[monthKey] || 0) + 1;
     });
@@ -244,7 +282,7 @@ const Journal: React.FC = () => {
   const getFilteredTrades = () => {
     if (selectedMonth === 'all') return trades;
     return trades.filter(trade => {
-      const date = new Date(trade.date);
+      const date = parseTradeDate(trade.date);
       const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       return monthKey === selectedMonth;
     });
@@ -254,21 +292,16 @@ const Journal: React.FC = () => {
   const ITEMS_PER_PAGE = 10;
   const filteredTrades = getFilteredTrades();
   const totalPages = Math.ceil(filteredTrades.length / ITEMS_PER_PAGE);
+  const displayedPage = Math.min(currentPage, Math.max(totalPages, 1));
   const paginatedTrades = filteredTrades.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
+    (displayedPage - 1) * ITEMS_PER_PAGE,
+    displayedPage * ITEMS_PER_PAGE
   );
 
-  // Reset to page 1 when month changes
-  useEffect(() => {
+  const selectMonth = (month: string) => {
     setCurrentPage(1);
-  }, [selectedMonth]);
-
-  useEffect(() => {
-    if (currentPage > Math.max(totalPages, 1)) {
-      setCurrentPage(Math.max(totalPages, 1));
-    }
-  }, [currentPage, totalPages]);
+    setSelectedMonth(month);
+  };
 
   // Calculate stats for filtered trades
   const calculateStats = (tradeList: Trade[]) => {
@@ -278,8 +311,7 @@ const Journal: React.FC = () => {
 
     const totalPnlUsd = tradeList.reduce((sum, t) => sum + t.pnlUsd, 0);
     const totalUsd = totalPnlUsd;
-    const avgUsdToPhp = tradeList.reduce((sum, t) => sum + t.usdToPhp, 0) / tradeList.length;
-    const totalPhp = totalUsd * avgUsdToPhp;
+    const totalPhp = tradeList.reduce((sum, trade) => sum + trade.pnlUsd * trade.usdToPhp, 0);
     const wins = tradeList.filter(t => t.pnlUsd > 0).length;
     const winRate = (wins / tradeList.length) * 100;
 
@@ -299,10 +331,10 @@ const Journal: React.FC = () => {
     const weeklyData: { [key: string]: { pnl: number } } = {};
     
     filteredTrades.forEach(trade => {
-      const date = new Date(trade.date);
+      const date = parseTradeDate(trade.date);
       const weekStart = new Date(date);
       weekStart.setDate(date.getDate() - date.getDay());
-      const weekKey = weekStart.toISOString().split('T')[0];
+      const weekKey = formatDateInput(weekStart);
       
       if (!weeklyData[weekKey]) {
         weeklyData[weekKey] = { pnl: 0 };
@@ -323,7 +355,7 @@ const Journal: React.FC = () => {
     const monthlyData: { [key: string]: { pnl: number } } = {};
     
     trades.forEach(trade => {
-      const date = new Date(trade.date);
+      const date = parseTradeDate(trade.date);
       const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       
       if (!monthlyData[monthKey]) {
@@ -403,7 +435,7 @@ const Journal: React.FC = () => {
             {/* All Time Card */}
             <div 
               className={`${styles.monthCard} ${selectedMonth === 'all' ? styles.active : ''}`}
-              onClick={() => setSelectedMonth('all')}
+            onClick={() => selectMonth('all')}
             >
               <div className={styles.monthCardHeader}>
                 <h3 className={styles.monthCardTitle}>All Time</h3>
@@ -428,7 +460,7 @@ const Journal: React.FC = () => {
               <div 
                 key={month}
                 className={`${styles.monthCard} ${selectedMonth === month ? styles.active : ''} ${count === 0 ? styles.emptyMonth : ''}`}
-                onClick={() => setSelectedMonth(month)}
+                onClick={() => selectMonth(month)}
               >
                 <div className={styles.monthCardHeader}>
                   <h3 className={styles.monthCardTitle}>
@@ -520,6 +552,7 @@ const Journal: React.FC = () => {
         {/* Trade Form */}
         {showForm && (
           <form className={styles.form} onSubmit={handleSubmit}>
+            {saveError && <p className={styles.formError} role="alert">{saveError}</p>}
             <div className={styles.formRow}>
               <input
                 type="date"
@@ -608,19 +641,19 @@ const Journal: React.FC = () => {
             <button
               type="button"
               className={styles.pageButton}
-              onClick={() => setCurrentPage(page => Math.max(page - 1, 1))}
-              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(Math.max(displayedPage - 1, 1))}
+              disabled={displayedPage === 1}
             >
               Previous
             </button>
             <span className={styles.pageStatus}>
-              Page {currentPage} of {totalPages}
+              Page {displayedPage} of {totalPages}
             </span>
             <button
               type="button"
               className={styles.pageButton}
-              onClick={() => setCurrentPage(page => Math.min(page + 1, totalPages))}
-              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(Math.min(displayedPage + 1, totalPages))}
+              disabled={displayedPage === totalPages}
             >
               Next
             </button>

@@ -1,75 +1,38 @@
-# React + TypeScript + Vite
+# TraderCal
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+TraderCal is a React and TypeScript trading toolkit with forex and leverage calculators, an economic calendar, and a sign-in protected trade journal.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 20.19 or newer, or 22.12 or newer
+- PostgreSQL database
 
-## React Compiler
+## Local setup
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+1. Install dependencies with `npm install`.
+2. Copy `.env.example` to `.env` and set `DATABASE_URL` and a long, unique `JWT_SECRET`.
+3. Set `RAPIDAPI_KEY` if you want live economic-calendar data. The app shows sample data when the key is absent or the provider is unavailable.
+4. Apply database migrations with `npm run db:migrate` after checking that the migration is appropriate for the target database.
+5. Run the API with `npm run server` and the frontend with `npm run dev` in separate terminals.
 
-Note: This will impact Vite dev & build performances.
+The Vite development server forwards `/api` requests to the Express server on port 5000. Set `PORT` if the API should listen on another port and update `vite.config.ts` to match.
 
-## Expanding the ESLint configuration
+## Production
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+The project includes Vercel API handlers under `api/` and a Vite static build. Configure `DATABASE_URL`, `JWT_SECRET`, and optionally `RAPIDAPI_KEY` in the deployment environment. Do not use `VITE_` prefixes for server credentials; Vite exposes those values to browser code.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Build the frontend with `npm run build`. The Express server in `server.ts` is intended for local development or a Node host; it is not started by the static Vite build.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Database
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Drizzle schema definitions are in `src/db/schema.ts`; migration files are in `src/db/migrations/`. `npm run db:generate` creates a migration and `npm run db:migrate` applies pending migrations. Review generated migrations and existing data before applying them, especially when a migration adds required ownership fields to existing journal rows.
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Scripts
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- `npm run dev` — Vite development server
+- `npm run server` — Express API server
+- `npm run build` — TypeScript project build and Vite production build
+- `npm run lint` — ESLint
+- `npm run preview` — preview the built frontend
+- `npm run db:generate` — generate Drizzle migrations
+- `npm run db:migrate` — apply Drizzle migrations

@@ -6,10 +6,12 @@ import { eq } from 'drizzle-orm';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { email, password, name } = body;
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = body?.password;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
 
-    if (!email || !password || !name) {
-      return Response.json({ success: false, message: 'Email, password, and name are required' }, { status: 400 });
+    if (!email || !/^\S+@\S+\.\S+$/.test(email) || typeof password !== 'string' || password.length < 8 || !name) {
+      return Response.json({ success: false, message: 'Provide a valid email, a name, and a password of at least 8 characters' }, { status: 400 });
     }
 
     // Check if user already exists
@@ -35,6 +37,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error('Error registering user:', error);
-    return Response.json({ success: false, message: 'Error registering user', error: String(error) }, { status: 500 });
+    return Response.json({ success: false, message: 'Error registering user' }, { status: 500 });
   }
 }

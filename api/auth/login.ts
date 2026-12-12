@@ -1,15 +1,16 @@
 import { db } from '../../src/db/index.js';
 import { users } from '../../src/db/schema.js';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { eq } from 'drizzle-orm';
+import { createAuthToken } from '../../src/server/auth.js';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { email, password } = body;
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = body?.password;
 
-    if (!email || !password) {
+    if (!email || typeof password !== 'string') {
       return Response.json({ success: false, message: 'Email and password are required' }, { status: 400 });
     }
 
@@ -25,18 +26,7 @@ export async function POST(req: Request) {
       return Response.json({ success: false, message: 'Invalid credentials' }, { status: 401 });
     }
 
-    // Generate JWT token
-    const jwtSecret = process.env.JWT_SECRET;
-    if (!jwtSecret) {
-      console.error('JWT_SECRET is not configured');
-      return Response.json({ success: false, message: 'Server configuration error' }, { status: 500 });
-    }
-
-    const token = jwt.sign(
-      { userId: user[0].id, email: user[0].email },
-      jwtSecret,
-      { expiresIn: '7d' }
-    );
+    const token = createAuthToken({ userId: user[0].id, email: user[0].email });
 
     return Response.json({ 
       success: true, 
@@ -45,6 +35,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error('Error logging in:', error);
-    return Response.json({ success: false, message: 'Error logging in', error: String(error) }, { status: 500 });
+    return Response.json({ success: false, message: 'Error logging in' }, { status: 500 });
   }
 }

@@ -93,6 +93,12 @@
   border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
+.formError {
+  margin: 0 0 1rem;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .formRow {
   display: flex;
   gap: 0.5rem;

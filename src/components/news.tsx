@@ -13,6 +13,20 @@ interface EconomicEvent {
   currency: string;
 }
 
+interface ProviderEconomicEvent {
+  country_code?: string;
+  country?: string;
+  event_name?: string;
+  name?: string;
+  actual?: string | number | null;
+  forecast?: string | number | null;
+  previous?: string | number | null;
+  date?: string;
+  time?: string;
+  importance?: string;
+  currency?: string;
+}
+
 // Mock economic calendar data as fallback
 const mockEconomicEvents: EconomicEvent[] = [
   {
@@ -191,57 +205,22 @@ const News: React.FC = () => {
   useEffect(() => {
     const fetchEconomicCalendar = async () => {
       try {
-        // Using EconPulse API via RapidAPI
-        const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
-        
-        if (!apiKey || apiKey === 'your_rapidapi_key_here') {
-          console.log('Using fallback data - no valid RapidAPI key');
-          setErrorMessage('No valid API key configured. Please add your RapidAPI key to .env.local');
-          throw new Error('NO_API_KEY');
-        }
-        
-        // Get current date and date 7 days from now
-        const today = new Date();
-        const nextWeek = new Date(today);
-        nextWeek.setDate(today.getDate() + 7);
-        
-        const startDate = today.toISOString().split('T')[0];
-        const endDate = nextWeek.toISOString().split('T')[0];
-        
-        const response = await fetch(
-          `https://multilingual-economic-calendar-api-by-truedata.p.rapidapi.com/economic-events/filter?date_from=${startDate}&date_to=${endDate}&lang=en`,
-          {
-            headers: {
-              'x-rapidapi-host': 'multilingual-economic-calendar-api-by-truedata.p.rapidapi.com',
-              'x-rapidapi-key': apiKey
-            }
-          }
-        );
-        
+        const response = await fetch('/api/news');
         if (!response.ok) {
-          if (response.status === 401) {
-            setErrorMessage('API authentication failed. Please check your RapidAPI key.');
-            throw new Error('API_AUTH_FAILED');
-          } else if (response.status === 403) {
-            setErrorMessage('API access forbidden. You may need to subscribe to the API on RapidAPI.');
-            throw new Error('API_FORBIDDEN');
-          } else if (response.status === 429) {
-            setErrorMessage('API rate limit exceeded. Please wait a moment and try again.');
-            throw new Error('API_RATE_LIMIT');
-          }
-          throw new Error(`API_ERROR_${response.status}`);
+          setErrorMessage('Live calendar data is unavailable. Check the server RAPIDAPI_KEY configuration.');
+          throw new Error(`CALENDAR_API_${response.status}`);
         }
-        
-        const data = await response.json();
+        const result: { success: boolean; data?: unknown } = await response.json();
+        const data = result.success ? result.data : null;
         
         if (data && Array.isArray(data)) {
-          // Map EconPulse response to our interface
-          const mappedEvents: EconomicEvent[] = data.map((event: any) => ({
+          // Map the provider response to the calendar interface.
+          const mappedEvents: EconomicEvent[] = (data as ProviderEconomicEvent[]).map((event) => ({
             country: event.country_code || event.country || 'US',
             name: event.event_name || event.name || 'Economic Event',
-            actual: event.actual !== null && event.actual !== undefined ? parseFloat(event.actual) : null,
-            estimate: event.forecast !== null && event.forecast !== undefined ? parseFloat(event.forecast) : null,
-            previous: event.previous !== null && event.previous !== undefined ? parseFloat(event.previous) : null,
+            actual: event.actual !== null && event.actual !== undefined ? Number.parseFloat(String(event.actual)) : null,
+            estimate: event.forecast !== null && event.forecast !== undefined ? Number.parseFloat(String(event.forecast)) : null,
+            previous: event.previous !== null && event.previous !== undefined ? Number.parseFloat(String(event.previous)) : null,
             date: event.date || new Date().toISOString().split('T')[0],
             time: event.time || '00:00',
             impact: event.importance || 'medium',
@@ -361,7 +340,7 @@ const News: React.FC = () => {
               <br />
               2. Copy your API key
               <br />
-              3. Add it to <code>.env.local</code> file: <code>VITE_RAPIDAPI_KEY=your_key</code>
+              3. Set <code>RAPIDAPI_KEY</code> in the server environment (or Vercel project settings)
               <br />
               4. Restart the dev server
             </p>
@@ -412,7 +391,7 @@ const News: React.FC = () => {
 
         <div className={styles.note}>
           <p>
-            <strong>Note:</strong> This data is provided by Finnhub API. For the most accurate and up-to-date 
+            <strong>Note:</strong> This data is provided by an economic calendar service. For the most accurate and up-to-date
             information, please verify with official sources. High-impact events like CPI, NFP, and interest 
             rate decisions can cause significant market volatility.
           </p>
