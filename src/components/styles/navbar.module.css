@@ -42,6 +42,8 @@
 .nav {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
   gap: clamp(0.15rem, 0.8vw, 0.75rem);
 }
 
@@ -238,6 +240,8 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
+    margin-left: 0;
     gap: 0;
     width: min(100vw, 24rem);
     max-width: 100%;
@@ -294,11 +298,17 @@
     width: 100%;
     max-width: none;
     min-width: 0;
-    padding: 0 0 0.5rem 0.75rem;
+    height: 50vh;
+    height: 50dvh;
+    max-height: 50vh;
+    max-height: 50dvh;
+    padding: 0.5rem;
     border: 0;
-    border-radius: 0;
-    background: transparent;
+    border-radius: 10px;
+    background: var(--card-2);
     box-shadow: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -311,7 +321,7 @@
 
   .dropdownMenu a {
     min-height: 44px;
-    padding: 0.65rem 0.5rem;
+    padding: 0.65rem 0.75rem;
     font-size: 0.98rem;
   }
 
