@@ -1,14 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import styles from "./styles/Journal.module.css";
+import type { JournalTrade } from '../utils/journalAnalytics';
+import JournalAnalytics from './journalAnalytics';
 
-interface Trade {
-  id: string;
-  date: string;
-  pair: string;
-  pnlUsd: number;
-  usdToPhp: number;
-}
+type Trade = JournalTrade;
 
 interface JournalResponse {
   success: boolean;
@@ -31,7 +26,8 @@ const Journal: React.FC = () => {
     const currentDate = new Date();
     return `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
   });
-  const [chartView, setChartView] = useState<'weekly' | 'monthly'>('weekly');
+  const [loadingTrades, setLoadingTrades] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -74,12 +70,17 @@ const Journal: React.FC = () => {
             pnlUsd: parseFloat(trade.pnlUsd),
             usdToPhp: parseFloat(trade.usdToPhp),
           }));
-          setTrades(formattedTrades);
+          setTrades(formattedTrades.filter((trade) => Number.isFinite(trade.pnlUsd) && Number.isFinite(trade.usdToPhp)));
         } else if (data.message === 'Unauthorized') {
           window.location.href = '/login';
+        } else {
+          setLoadError(data.message || 'Could not load journal entries.');
         }
       } catch (error) {
         console.error('Error fetching trades:', error);
+        setLoadError('Could not load journal entries. Check your connection and retry.');
+      } finally {
+        setLoadingTrades(false);
       }
     };
 
@@ -325,56 +326,7 @@ const Journal: React.FC = () => {
   };
 
   const stats = calculateStats(filteredTrades);
-
-  // Prepare weekly chart data
-  const getWeeklyChartData = () => {
-    const weeklyData: { [key: string]: { pnl: number } } = {};
-    
-    filteredTrades.forEach(trade => {
-      const date = parseTradeDate(trade.date);
-      const weekStart = new Date(date);
-      weekStart.setDate(date.getDate() - date.getDay());
-      const weekKey = formatDateInput(weekStart);
-      
-      if (!weeklyData[weekKey]) {
-        weeklyData[weekKey] = { pnl: 0 };
-      }
-      weeklyData[weekKey].pnl += trade.pnlUsd;
-    });
-
-    return Object.entries(weeklyData)
-      .map(([date, data]) => ({
-        date: formatDate(date),
-        pnl: data.pnl
-      }))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  };
-
-  // Prepare monthly chart data
-  const getMonthlyChartData = () => {
-    const monthlyData: { [key: string]: { pnl: number } } = {};
-    
-    trades.forEach(trade => {
-      const date = parseTradeDate(trade.date);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      
-      if (!monthlyData[monthKey]) {
-        monthlyData[monthKey] = { pnl: 0 };
-      }
-      monthlyData[monthKey].pnl += trade.pnlUsd;
-    });
-
-    return Object.entries(monthlyData)
-      .map(([date, data]) => ({
-        date: date,
-        pnl: data.pnl
-      }))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  };
-
-  const weeklyChartData = getWeeklyChartData();
-  const monthlyChartData = getMonthlyChartData();
-
+  const allTimeStats = calculateStats(trades);
   return (
     <div className={styles.journal}>
       <div className="container">
@@ -382,7 +334,7 @@ const Journal: React.FC = () => {
         <p className={styles.subtitle}>Track your trades and performance</p>
 
         {/* Stats Bar */}
-        <div className={styles.statsBar}>
+        <div className={`${styles.statsBar} ${styles.legacyStatsBar}`}>
           <div className={styles.statItem}>
             <span className={styles.statLabel}>Total Trades:</span>
             <span className={styles.statValue}>{stats.totalTrades}</span>
@@ -411,24 +363,12 @@ const Journal: React.FC = () => {
           </div>
         </div>
 
+        <JournalAnalytics trades={trades} loading={loadingTrades} error={loadError} />
+
         {/* Month Cards Section */}
         <div className={styles.monthsSection}>
           <div className={styles.monthsHeader}>
             <h2 className={styles.monthsTitle}>Month Journals</h2>
-            <div className={styles.monthsHeaderActions}>
-              <button 
-                className={`${styles.chartButton} ${chartView === 'weekly' ? styles.active : ''}`}
-                onClick={() => setChartView('weekly')}
-              >
-                Weekly
-              </button>
-              <button 
-                className={`${styles.chartButton} ${chartView === 'monthly' ? styles.active : ''}`}
-                onClick={() => setChartView('monthly')}
-              >
-                Monthly
-              </button>
-            </div>
           </div>
           
           <div className={styles.monthCardsGrid}>
@@ -444,13 +384,13 @@ const Journal: React.FC = () => {
               <div className={styles.monthCardStats}>
                 <div className={styles.monthCardStat}>
                   <span className={styles.monthCardStatLabel}>Total PnL</span>
-                  <span className={`${styles.monthCardStatValue} ${stats.totalPnlUsd >= 0 ? styles.profit : styles.loss}`}>
-                    ${stats.totalPnlUsd.toFixed(2)}
+                  <span className={`${styles.monthCardStatValue} ${allTimeStats.totalPnlUsd >= 0 ? styles.profit : styles.loss}`}>
+                    ${allTimeStats.totalPnlUsd.toFixed(2)}
                   </span>
                 </div>
                 <div className={styles.monthCardStat}>
                   <span className={styles.monthCardStatLabel}>Win Rate</span>
-                  <span className={styles.monthCardStatValue}>{stats.winRate.toFixed(1)}%</span>
+                  <span className={styles.monthCardStatValue}>{allTimeStats.winRate.toFixed(1)}%</span>
                 </div>
               </div>
             </div>
@@ -475,12 +415,12 @@ const Journal: React.FC = () => {
                     <div className={styles.monthCardStat}>
                       <span className={styles.monthCardStatLabel}>PnL</span>
                       <span className={`${styles.monthCardStatValue} ${trades.filter(t => {
-                        const date = new Date(t.date);
+                        const date = parseTradeDate(t.date);
                         const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
                         return monthKey === month;
                       }).reduce((sum, t) => sum + t.pnlUsd, 0) >= 0 ? styles.profit : styles.loss}`}>
                         ${trades.filter(t => {
-                          const date = new Date(t.date);
+                          const date = parseTradeDate(t.date);
                           const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
                           return monthKey === month;
                         }).reduce((sum, t) => sum + t.pnlUsd, 0).toFixed(2)}
@@ -490,7 +430,7 @@ const Journal: React.FC = () => {
                       <span className={styles.monthCardStatLabel}>Win Rate</span>
                       <span className={styles.monthCardStatValue}>
                         {((trades.filter(t => {
-                          const date = new Date(t.date);
+                          const date = parseTradeDate(t.date);
                           const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
                           return monthKey === month;
                         }).filter(t => t.pnlUsd > 0).length / count) * 100).toFixed(1)}%
@@ -504,40 +444,6 @@ const Journal: React.FC = () => {
                 )}
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* Chart Section */}
-        <div className={styles.chartSection}>
-          <h3 className={styles.chartTitle}>
-            {chartView === 'weekly' ? 'Weekly PnL' : 'Monthly PnL'}
-          </h3>
-          <div className={styles.chartContainer}>
-            <ResponsiveContainer width="100%" height={300}>
-              {chartView === 'weekly' ? (
-                <LineChart data={weeklyChartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Line 
-                    type="monotone" 
-                    dataKey="pnl" 
-                    stroke="#667eea" 
-                    strokeWidth={2}
-                    dot={{ fill: '#667eea' }}
-                  />
-                </LineChart>
-              ) : (
-                <BarChart data={monthlyChartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="pnl" fill="#667eea" />
-                </BarChart>
-              )}
-            </ResponsiveContainer>
           </div>
         </div>
 

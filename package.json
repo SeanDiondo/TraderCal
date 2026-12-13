@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node --test api/news.test.ts",
+    "test": "node --test api/news.test.ts src/utils/journalAnalytics.test.ts",
     "preview": "vite preview",
     "server": "tsx server.ts",
     "db:generate": "drizzle-kit generate",
