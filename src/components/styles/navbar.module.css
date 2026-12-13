@@ -112,45 +112,64 @@
 
 .dropdownMenu {
   position: absolute;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 0.55rem);
   left: 0;
   z-index: 30;
-  min-width: 230px;
-  padding: 0.5rem;
+  width: max-content;
+  min-width: 15rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.4rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: white;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  transform-origin: top left;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-6px);
+  transform: translateY(-5px) scale(0.98);
   transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
 }
 
 .dropdownMenuOpen {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 .dropdownMenu a {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border-radius: 6px;
+  min-height: 2.75rem;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  color: var(--text);
   font-size: 0.875rem;
+  line-height: 1.35;
+  transition: color 0.18s, background-color 0.18s;
 }
 
 .dropdownMenu a::before {
-  content: '›';
-  color: var(--primary);
+  content: '';
+  display: block;
+  width: 0;
+  height: 0.4rem;
+  flex: 0 0 auto;
+  border-top: 1.5px solid var(--primary);
+  border-right: 1.5px solid var(--primary);
   opacity: 0;
-  transform: translateX(-4px);
-  transition: opacity 0.18s, transform 0.18s;
+  transform: translateX(-3px) rotate(45deg);
+  transition: width 0.18s, opacity 0.18s, transform 0.18s;
+}
+
+.dropdownMenu a:hover,
+.dropdownMenu a:focus-visible {
+  color: var(--primary);
+  background: rgba(34, 197, 94, 0.08);
 }
 
 .dropdownMenu a:hover::before {
+  width: 0.4rem;
   opacity: 1;
   transform: translateX(0);
 }
@@ -272,6 +291,8 @@
   .dropdownMenu {
     position: static;
     display: none;
+    width: 100%;
+    max-width: none;
     min-width: 0;
     padding: 0 0 0.5rem 0.75rem;
     border: 0;
@@ -338,3 +359,4 @@
     transition-duration: 0.01ms;
   }
 }
+
