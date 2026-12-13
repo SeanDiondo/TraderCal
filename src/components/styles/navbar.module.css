@@ -251,16 +251,18 @@
     overscroll-behavior: contain;
     background: white;
     border-left: 1px solid var(--border);
-    box-shadow: -12px 12px 28px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+    opacity: 0;
     visibility: hidden;
-    transform: translateX(100%);
-    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+    transform: translateY(-0.5rem);
+    transition: transform 0.25s ease, opacity 0.2s ease, visibility 0s linear 0.25s;
   }
 
   .navOpen {
+    opacity: 1;
     visibility: visible;
-    transform: translateX(0);
-    transition: transform 0.25s ease;
+    transform: translateY(0);
+    transition: transform 0.25s ease, opacity 0.2s ease;
   }
 
   .nav > a,
