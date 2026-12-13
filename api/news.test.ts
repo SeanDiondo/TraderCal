@@ -1,74 +1,63 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GET, normalizeCalendarPayload } from './news.ts';
+import { fetchProviderCalendar, isManilaSyncTime, manilaDate, normalizeCalendarPayload, warningWindow } from '../src/server/economicCalendar/provider.ts';
 
-test('normalizes valid events, sorts chronologically, and removes duplicates', () => {
-  const events = normalizeCalendarPayload([
-    { event_name: 'Later event', date: '2026-12-14', time: '10:00', importance: 'high' },
-    { event_name: 'Earlier event', date: '2026-12-13', time: '09:00', country_code: 'US', forecast: '1.5' },
-    { event_name: 'Earlier event', date: '2026-12-13', time: '09:00', country_code: 'US', forecast: '1.5' },
-  ]);
-  assert.equal(events.length, 2);
-  assert.equal(events[0].name, 'Earlier event');
-  assert.equal(events[0].estimate, 1.5);
-  assert.equal(events[1].name, 'Later event');
+const envelope = (data: unknown) => ({ data, updatedAt: '2026-12-13T00:00:00Z', source: 'xoomar', docs: '', license: '', attribution: '', meta: {} });
+
+test('normalizes valid provider records and removes duplicate identities', () => {
+  const event = { source: 'bls', eventName: 'CPI', importance: 'high', scheduledAt: '2026-12-15T13:30:00Z', periodLabel: 'November 2026', previous: '2.7%', actual: null, forecast: null, unit: '% y/y' };
+  const records = normalizeCalendarPayload(envelope([event, event]));
+  assert.equal(records.length, 1);
+  assert.equal(records[0].scheduledAt, '2026-12-15T13:30:00.000Z');
+  assert.equal(records[0].forecast, null);
+  assert.equal(records[0].previous, '2.7%');
 });
 
-test('returns an empty list for a valid empty response', () => {
-  assert.deepEqual(normalizeCalendarPayload([]), []);
+test('rejects malformed envelopes and scheduled times without an explicit timezone', () => {
+  assert.throws(() => normalizeCalendarPayload({ data: {} }), /Invalid XOOMAR calendar data/);
+  assert.deepEqual(normalizeCalendarPayload(envelope([{ source: 'fed', eventName: 'FOMC', importance: 'high', scheduledAt: '2026-12-15 13:30' }])), []);
 });
 
-test('skips malformed event rows and values without fabricating required fields', () => {
-  const events = normalizeCalendarPayload([
+test('keeps only high importance records and skips invalid rows without inventing data', () => {
+  const rows = normalizeCalendarPayload(envelope([
+    { source: 'bls', eventName: 'CPI', importance: 'high', scheduledAt: '2026-12-15T13:30:00Z' },
+    { source: 'bea', eventName: 'PCE', importance: 'med', scheduledAt: '2026-12-15T13:30:00Z' },
     null,
-    { event_name: 'Missing date' },
-    { date: 'not-a-date', name: 'Bad date' },
-    { name: 'Valid', date: '2026-12-13', actual: 'not numeric' },
-  ]);
-  assert.equal(events.length, 1);
-  assert.equal(events[0].actual, null);
-  assert.equal(events[0].country, '');
+  ]));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, 'CPI');
+  assert.equal(rows[0].forecast, null);
 });
 
-test('rejects unexpected response envelopes', () => {
-  assert.throws(() => normalizeCalendarPayload({ data: [] }), /Invalid calendar response/);
+test('sends ETag and handles a not modified response without replacing saved events', async () => {
+  let sentEtag: string | null = null;
+  const result = await fetchProviderCalendar('calendar-v1', async (_input, init) => {
+    sentEtag = new Headers(init?.headers).get('If-None-Match');
+    return new Response(null, { status: 304, headers: { etag: 'calendar-v1' } });
+  });
+  assert.equal(sentEtag, 'calendar-v1');
+  assert.equal(result.notModified, true);
+  assert.deepEqual(result.events, []);
 });
 
-test('reports missing credentials without making a provider request', async () => {
-  const originalKey = process.env.RAPIDAPI_KEY;
-  delete process.env.RAPIDAPI_KEY;
-  try {
-    const response = await GET();
-    assert.equal(response.status, 503);
-    assert.equal((await response.json()).success, false);
-  } finally {
-    if (originalKey === undefined) delete process.env.RAPIDAPI_KEY;
-    else process.env.RAPIDAPI_KEY = originalKey;
-  }
+test('handles failed provider requests and invalid JSON without returning fake events', async () => {
+  await assert.rejects(fetchProviderCalendar(null, async () => { throw new Error('offline'); }));
+  await assert.rejects(fetchProviderCalendar(null, async () => new Response('{broken', { status: 200 })));
+  await assert.rejects(fetchProviderCalendar(null, async () => new Response('', { status: 429, headers: { 'retry-after': '60' } })), /rate limited/);
 });
 
-test('converts provider rate limits and network failures into handled API errors', async () => {
-  const originalKey = process.env.RAPIDAPI_KEY;
-  const originalFetch = globalThis.fetch;
-  process.env.RAPIDAPI_KEY = 'test-key';
-  try {
-    globalThis.fetch = async () => new Response('', { status: 429, headers: { 'Retry-After': '30' } });
-    const limited = await GET();
-    assert.equal(limited.status, 503);
-    assert.equal(limited.headers.get('Retry-After'), '30');
+test('converts scheduling checks and date keys in Philippine time', () => {
+  const scheduleTime = new Date('2026-12-12T23:00:00.000Z');
+  assert.equal(manilaDate(scheduleTime), '2026-12-13');
+  assert.equal(isManilaSyncTime(scheduleTime), true);
+  assert.equal(isManilaSyncTime(new Date('2026-12-12T22:59:00.000Z')), false);
+});
 
-    globalThis.fetch = async () => new Response(JSON.stringify({ message: 'You are not subscribed to this API.' }), { status: 403 });
-    const denied = await GET();
-    assert.equal(denied.status, 503);
-    assert.match((await denied.json()).message, /Subscribe the configured account/);
-
-    globalThis.fetch = async () => { throw new Error('network detail'); };
-    const failed = await GET();
-    assert.equal(failed.status, 502);
-    assert.match((await failed.json()).message, /temporarily unreachable/);
-  } finally {
-    globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.RAPIDAPI_KEY;
-    else process.env.RAPIDAPI_KEY = originalKey;
-  }
+test('activates event warnings and calculates countdowns on both sides of release', () => {
+  const eventTime = new Date('2026-12-15T13:30:00Z');
+  assert.equal(warningWindow(eventTime, new Date(eventTime.getTime() - 30 * 60_000)).active, true);
+  assert.equal(warningWindow(eventTime, new Date(eventTime.getTime() + 30 * 60_000)).active, true);
+  assert.equal(warningWindow(eventTime, new Date(eventTime.getTime() - 31 * 60_000)).active, false);
+  assert.equal(warningWindow(eventTime, new Date(eventTime.getTime() + 31 * 60_000)).active, false);
+  assert.equal(warningWindow(eventTime, new Date(eventTime.getTime() - 10_000)).countdownMs, 10_000);
 });

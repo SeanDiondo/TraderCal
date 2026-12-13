@@ -11,7 +11,7 @@ TraderCal is a React and TypeScript trading toolkit with forex and leverage calc
 
 1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env` and set `DATABASE_URL` and a long, unique `JWT_SECRET`.
-3. Set `RAPIDAPI_KEY` in the server environment for live economic-calendar data. Keep it server-side; do not use a `VITE_` prefix. If the key is missing or the provider is unavailable, the calendar displays an error instead of sample events.
+3. Configure `CRON_SECRET` for the protected daily calendar scheduler. XOOMAR currently requires no API key for this personal-use integration. Optional `CALENDAR_WARNING_BEFORE_MINUTES` and `CALENDAR_WARNING_AFTER_MINUTES` values default to `30`.
 4. Apply database migrations with `npm run db:migrate` after checking that the migration is appropriate for the target database.
 5. Run the API with `npm run server` and the frontend with `npm run dev` in separate terminals.
 
@@ -19,9 +19,15 @@ The Vite development server forwards `/api` requests to the Express server on po
 
 ## Production
 
-The project includes Vercel API handlers under `api/` and a Vite static build. Configure `DATABASE_URL`, `JWT_SECRET`, and optionally `RAPIDAPI_KEY` in the deployment environment. Do not use `VITE_` prefixes for server credentials; Vite exposes those values to browser code.
+The project includes Vercel API handlers under `api/` and a Vite static build. Configure `DATABASE_URL`, `JWT_SECRET`, and `CRON_SECRET` in the deployment environment. Do not use `VITE_` prefixes for server credentials; Vite exposes those values to browser code.
 
-The economic calendar response is normalized and cached in the API process for five minutes. A manual page refresh is available; failed provider calls return a useful error and are not cached as successful data.
+The Economic Calendar reads normalized events from PostgreSQL. Vercel Cron calls `/api/cron/calendar` daily at 23:00 UTC (07:00 Asia/Manila). The long-running Express server also checks at 07:00 Asia/Manila. Both use a database day claim, so multiple instances cannot make duplicate daily provider requests. Calendar page visits do not call XOOMAR. The provider ETag is retained and sent with `If-None-Match`; 304 responses count as a successful sync without replacing events. A failed request leaves stored events intact and exposes the last error and last successful sync time.
+
+### Provider and licensing
+
+The current server-side adapter is XOOMAR (`https://xoomar.com/api/markets/calendar?importance=high`). It maps provider records into an internal event model, so a future provider can be implemented behind `src/server/economicCalendar/provider.ts` without changing the frontend contract. XOOMAR currently supplies no consensus forecast; this appears as unavailable rather than an invented value. Scheduled times are UTC and are displayed in Philippine Time.
+
+XOOMAR's free terms permit personal, academic, and internal use within published limits and prohibit redistribution, resale, sublicensing, and use inside a paid product. Republishing excerpts requires visible XOOMAR credit and a link. The page displays that attribution. Before public deployment or any redistribution, review the latest [XOOMAR terms](https://xoomar.com/terms), the provider's current API documentation, and underlying source terms; obtain the appropriate commercial/redistribution rights or switch to a provider whose licence covers the intended use. No licence permission for public redistribution is assumed here.
 
 Build the frontend with `npm run build`. The Express server in `server.ts` is intended for local development or a Node host; it is not started by the static Vite build.
 

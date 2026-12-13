@@ -1,143 +1,63 @@
-type CalendarEvent = {
-  id: string;
-  country: string;
-  name: string;
-  actual: number | null;
-  estimate: number | null;
-  previous: number | null;
-  date: string;
-  time: string;
-  impact: string;
-  currency: string;
-};
-
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 8000;
-let cachedEvents: CalendarEvent[] | undefined;
-let cacheExpiresAt = 0;
-let inFlight: Promise<CalendarEvent[]> | undefined;
-
-function text(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function numeric(value: unknown): number | null {
-  if (typeof value !== 'number' && typeof value !== 'string') return null;
-  if (typeof value === 'string' && !value.trim()) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-export function normalizeCalendarPayload(payload: unknown): CalendarEvent[] {
-  if (!Array.isArray(payload)) throw new Error('Invalid calendar response');
-
-  const unique = new Map<string, CalendarEvent>();
-  for (const item of payload) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const row = item as Record<string, unknown>;
-    const name = text(row.event_name) ?? text(row.name);
-    const date = text(row.date);
-    if (!name || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-
-    const country = text(row.country_code) ?? text(row.country) ?? '';
-    const currency = text(row.currency) ?? '';
-    const time = text(row.time) ?? '';
-    const identity = [date, time, country, name].join('|').toLowerCase();
-    if (unique.has(identity)) continue;
-    unique.set(identity, {
-      id: identity,
-      country,
-      name,
-      actual: numeric(row.actual),
-      estimate: numeric(row.forecast),
-      previous: numeric(row.previous),
-      date,
-      time,
-      impact: text(row.importance) ?? 'unknown',
-      currency,
-    });
-  }
-
-  return [...unique.values()].sort((a, b) =>
-    `${a.date} ${a.time || '00:00'}`.localeCompare(`${b.date} ${b.time || '00:00'}`),
-  );
-}
-
-async function fetchCalendar(): Promise<CalendarEvent[]> {
-  const apiKey = process.env.RAPIDAPI_KEY;
-  if (!apiKey) throw Object.assign(new Error('Economic calendar is not configured'), { status: 503 });
-
-  const today = new Date();
-  const nextWeek = new Date(today);
-  nextWeek.setDate(today.getDate() + 7);
-  const dateFrom = today.toISOString().slice(0, 10);
-  const dateTo = nextWeek.toISOString().slice(0, 10);
-  const host = 'multilingual-economic-calendar-api-by-truedata.p.rapidapi.com';
-  const url = new URL(`https://${host}/economic-events/filter`);
-  url.search = new URLSearchParams({ date_from: dateFrom, date_to: dateTo, lang: 'en' }).toString();
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      headers: { 'x-rapidapi-host': host, 'x-rapidapi-key': apiKey },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    throw Object.assign(new Error('Economic calendar provider is temporarily unreachable'), { status: 502 });
-  }
-  if (!response.ok) {
-    const retryAfter = response.headers.get('retry-after');
-    const retryAfterSeconds = retryAfter && /^\d+$/.test(retryAfter) ? Math.min(Number(retryAfter), 3600) : undefined;
-    const status = response.status === 429 ? 503 : response.status === 401 || response.status === 403 ? 503 : 502;
-    const message = response.status === 429
-      ? 'Economic calendar request limit reached'
-      : response.status === 401
-        ? 'RapidAPI rejected the configured credentials'
-        : response.status === 403
-          ? 'RapidAPI denied access. Subscribe the configured account to the TrueData economic calendar API'
-          : 'Economic calendar provider request failed';
-    throw Object.assign(
-      new Error(message),
-      { status, retryAfterSeconds },
-    );
-  }
-
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    throw Object.assign(new Error('Economic calendar provider returned invalid JSON'), { status: 502 });
-  }
-  return normalizeCalendarPayload(payload);
-}
+import { and, asc, gte, notInArray, sql } from 'drizzle-orm';
+import { db } from '../src/db/index.js';
+import { economicCalendarSync, economicEvents } from '../src/db/schema.js';
+import { calendarConfig, fetchProviderCalendar, manilaDate } from '../src/server/economicCalendar/provider.js';
 
 export async function GET() {
-  if (cachedEvents && Date.now() < cacheExpiresAt) {
-    return Response.json({ success: true, data: cachedEvents }, { headers: { 'Cache-Control': 'private, max-age=60' } });
+  try {
+    const now = new Date();
+    const visibleFrom = new Date(now.getTime() - calendarConfig.warningAfterMinutes * 60_000);
+    const [events, syncRows] = await Promise.all([
+      db.select().from(economicEvents).where(gte(economicEvents.scheduledAt, visibleFrom)).orderBy(asc(economicEvents.scheduledAt)),
+      db.select().from(economicCalendarSync).where(sql`${economicCalendarSync.id} = 1`).limit(1),
+    ]);
+    const sync = syncRows[0];
+    return Response.json({
+      success: true, data: events.map(event => ({ ...event, scheduledAt: event.scheduledAt.toISOString() })),
+      sync: {
+        lastSuccessAt: sync?.lastSuccessAt?.toISOString() ?? null,
+        lastError: sync?.lastError ?? null,
+        stale: Boolean(sync?.lastError) || !sync?.lastSuccessAt || manilaDate(sync.lastSuccessAt) !== manilaDate(now),
+      },
+      warningWindow: { beforeMinutes: calendarConfig.warningBeforeMinutes, afterMinutes: calendarConfig.warningAfterMinutes },
+      attribution: { label: 'Data: XOOMAR', url: 'https://xoomar.com/markets/api/calendar' },
+    }, { headers: { 'Cache-Control': 'private, max-age=30' } });
+  } catch {
+    return Response.json({ success: false, message: 'Saved economic calendar is unavailable.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
+}
+
+export async function syncDailyCalendar() {
+  const today = manilaDate(new Date());
+  await db.insert(economicCalendarSync).values({ id: 1 }).onConflictDoNothing();
+  const claim = await db.update(economicCalendarSync).set({ lastAttemptDay: today, leaseUntil: new Date(Date.now() + 5 * 60_000) })
+    .where(and(sql`${economicCalendarSync.id} = 1`, sql`${economicCalendarSync.lastAttemptDay} IS DISTINCT FROM ${today}`))
+    .returning({ id: economicCalendarSync.id, etag: economicCalendarSync.etag });
+  if (!claim.length) return { skipped: true, reason: 'Already synchronized or running today' };
 
   try {
-    inFlight ??= fetchCalendar();
-    const events = await inFlight;
-    cachedEvents = events;
-    cacheExpiresAt = Date.now() + CACHE_TTL_MS;
-    return Response.json({ success: true, data: events }, { headers: { 'Cache-Control': 'private, max-age=60' } });
+    const result = await fetchProviderCalendar(claim[0].etag);
+    if (!result.notModified) {
+      for (const event of result.events) {
+        await db.insert(economicEvents).values({
+          id: event.id, provider: event.provider, eventName: event.name, source: event.source,
+          importance: event.importance, scheduledAt: new Date(event.scheduledAt), periodLabel: event.periodLabel,
+          previous: event.previous, actual: event.actual, forecast: event.forecast, unit: event.unit,
+        }).onConflictDoUpdate({ target: economicEvents.id, set: {
+          provider: event.provider, eventName: event.name, source: event.source, importance: event.importance,
+          scheduledAt: new Date(event.scheduledAt), periodLabel: event.periodLabel,
+          previous: event.previous, actual: event.actual, forecast: event.forecast, unit: event.unit,
+        } });
+      }
+      const activeIds = result.events.map(event => event.id);
+      if (activeIds.length) await db.delete(economicEvents).where(notInArray(economicEvents.id, activeIds));
+      else await db.delete(economicEvents);
+    }
+    await db.update(economicCalendarSync).set({ lastSuccessAt: new Date(), lastError: null, etag: result.etag, leaseUntil: null }).where(sql`${economicCalendarSync.id} = 1`);
+    return { skipped: false, notModified: result.notModified, eventCount: result.events.length };
   } catch (error) {
-    const status = typeof error === 'object' && error !== null && 'status' in error
-      ? Number((error as { status: unknown }).status) || 502
-      : 502;
-    const message = error instanceof Error ? error.message : 'Economic calendar is temporarily unavailable';
-    const retryAfterSeconds = typeof error === 'object' && error !== null && 'retryAfterSeconds' in error
-      ? Number((error as { retryAfterSeconds: unknown }).retryAfterSeconds)
-      : undefined;
-    return Response.json({ success: false, message }, {
-      status,
-      headers: {
-        'Cache-Control': 'no-store',
-        ...(retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : {}),
-      },
-    });
-  } finally {
-    inFlight = undefined;
+    const message = error instanceof Error ? error.message : 'Calendar synchronization failed';
+    await db.update(economicCalendarSync).set({ lastError: message, leaseUntil: null }).where(sql`${economicCalendarSync.id} = 1`);
+    throw error;
   }
 }

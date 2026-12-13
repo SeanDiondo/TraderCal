@@ -8,6 +8,9 @@ import { POST as contact } from './api/contact';
 import { GET as news } from './api/news';
 import { GET as listJournal, POST as createJournalEntry } from './api/journal';
 import { PUT as updateJournalEntry, DELETE as deleteJournalEntry } from './api/journal/[id]';
+import { GET as calendarCron } from './api/cron/calendar';
+import { isManilaSyncTime, manilaDate } from './src/server/economicCalendar/provider';
+import { syncDailyCalendar } from './api/news';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -44,6 +47,7 @@ app.post('/api/auth/register', bridge(register));
 app.post('/api/auth/login', bridge(login));
 app.post('/api/contact', bridge(contact));
 app.get('/api/news', bridge(news));
+app.get('/api/cron/calendar', bridge(calendarCron));
 app.get('/api/journal', bridge(listJournal));
 app.post('/api/journal', bridge(createJournalEntry));
 app.put('/api/journal/:id', (req, _res, next) => {
@@ -59,4 +63,13 @@ app.get('/api/health', (_req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+  let lastCheckedMinute = '';
+  setInterval(() => {
+    const now = new Date();
+    const minuteKey = manilaDate(now);
+    if (isManilaSyncTime(now) && minuteKey !== lastCheckedMinute) {
+      lastCheckedMinute = minuteKey;
+      void syncDailyCalendar().catch(error => console.error('Economic calendar daily sync failed:', error));
+    }
+  }, 30_000);
 });

@@ -25,3 +25,26 @@ export const journal = pgTable('journal', {
   usdToPhp: numeric('usd_to_php', { precision: 10, scale: 4 }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+export const economicEvents = pgTable('economic_events', {
+  id: varchar('id', { length: 64 }).primaryKey(),
+  provider: varchar('provider', { length: 64 }).notNull(),
+  eventName: text('event_name').notNull(),
+  source: varchar('source', { length: 64 }).notNull(),
+  importance: varchar('importance', { length: 16 }).notNull(),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
+  periodLabel: text('period_label'),
+  previous: text('previous'),
+  actual: text('actual'),
+  forecast: text('forecast'),
+  unit: text('unit'),
+});
+
+export const economicCalendarSync = pgTable('economic_calendar_sync', {
+  id: integer('id').primaryKey().default(1),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  etag: text('etag'),
+  lastAttemptDay: varchar('last_attempt_day', { length: 10 }),
+  leaseUntil: timestamp('lease_until', { withTimezone: true }),
+});
