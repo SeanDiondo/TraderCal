@@ -11,6 +11,14 @@ export interface DateBounds {
   to?: string;
 }
 
+export type JournalCurrency = 'USD' | 'PHP';
+
+export function journalPnlInCurrency(trade: JournalTrade, currency: JournalCurrency): number | null {
+  if (currency === 'USD') return Number.isFinite(trade.pnlUsd) ? trade.pnlUsd : null;
+  if (!Number.isFinite(trade.pnlUsd) || !Number.isFinite(trade.usdToPhp) || trade.usdToPhp <= 0) return null;
+  return trade.pnlUsd * trade.usdToPhp;
+}
+
 const dateKey = (value: string): string | null => {
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
   if (!match || Number.isNaN(Date.parse(`${match[1]}T00:00:00Z`)) || new Date(`${match[1]}T00:00:00Z`).toISOString().slice(0, 10) !== match[1]) return null;
@@ -43,22 +51,25 @@ export function filterJournalTrades(
   );
 }
 
-export function calculateJournalAnalytics(trades: JournalTrade[]) {
+export function calculateJournalAnalytics(
+  trades: JournalTrade[],
+  getPnl: (trade: JournalTrade) => number = (trade) => trade.pnlUsd,
+) {
   const ordered = [...trades].sort((a, b) =>
     (dateKey(a.date) ?? '').localeCompare(dateKey(b.date) ?? '') || compareIds(a.id, b.id),
   );
-  const winners = ordered.filter((trade) => trade.pnlUsd > 0);
-  const losers = ordered.filter((trade) => trade.pnlUsd < 0);
-  const breakeven = ordered.filter((trade) => trade.pnlUsd === 0);
-  const grossProfit = winners.reduce((sum, trade) => sum + trade.pnlUsd, 0);
-  const grossLoss = Math.abs(losers.reduce((sum, trade) => sum + trade.pnlUsd, 0));
-  const netPnl = ordered.reduce((sum, trade) => sum + trade.pnlUsd, 0);
+  const winners = ordered.filter((trade) => getPnl(trade) > 0);
+  const losers = ordered.filter((trade) => getPnl(trade) < 0);
+  const breakeven = ordered.filter((trade) => getPnl(trade) === 0);
+  const grossProfit = winners.reduce((sum, trade) => sum + getPnl(trade), 0);
+  const grossLoss = Math.abs(losers.reduce((sum, trade) => sum + getPnl(trade), 0));
+  const netPnl = ordered.reduce((sum, trade) => sum + getPnl(trade), 0);
 
   let cumulative = 0;
   let peak = 0;
   let maxDrawdown = 0;
   const equityCurve = ordered.map((trade) => {
-    cumulative += trade.pnlUsd;
+    cumulative += getPnl(trade);
     peak = Math.max(peak, cumulative);
     const drawdown = cumulative - peak;
     maxDrawdown = Math.min(maxDrawdown, drawdown);
@@ -71,9 +82,9 @@ export function calculateJournalAnalytics(trades: JournalTrade[]) {
     const date = dateKey(trade.date);
     if (!date) continue;
     const month = date.slice(0, 7);
-    monthly.set(month, (monthly.get(month) ?? 0) + trade.pnlUsd);
+    monthly.set(month, (monthly.get(month) ?? 0) + getPnl(trade));
     const asset = trade.pair.trim().toUpperCase() || 'Unknown';
-    byPair.set(asset, (byPair.get(asset) ?? 0) + trade.pnlUsd);
+    byPair.set(asset, (byPair.get(asset) ?? 0) + getPnl(trade));
   }
 
   return {

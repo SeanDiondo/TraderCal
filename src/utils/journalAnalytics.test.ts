@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateJournalAnalytics, filterJournalTrades } from './journalAnalytics.ts';
+import { calculateJournalAnalytics, filterJournalTrades, journalPnlInCurrency } from './journalAnalytics.ts';
 import type { JournalTrade } from './journalAnalytics.ts';
 
 const records: JournalTrade[] = [
@@ -58,4 +58,19 @@ test('a profitable history with no losses has no finite profit factor', () => {
   const result = calculateJournalAnalytics([records[0]]);
   assert.equal(result.grossLoss, 0);
   assert.equal(result.profitFactor, null);
+});
+
+test('converts each record using its saved exchange rate without mutating source P&L', () => {
+  const first = { ...records[0], usdToPhp: 50 };
+  const second = { ...records[1], usdToPhp: 60 };
+  assert.equal(journalPnlInCurrency(first, 'PHP'), 5000);
+  assert.equal(journalPnlInCurrency(second, 'PHP'), -1800);
+  assert.equal(journalPnlInCurrency(first, 'USD'), 100);
+  assert.equal(journalPnlInCurrency(first, 'PHP'), 5000);
+  assert.equal(first.pnlUsd, 100);
+  assert.equal(calculateJournalAnalytics([first, second], (trade) => journalPnlInCurrency(trade, 'PHP') ?? 0).netPnl, 3200);
+});
+
+test('does not claim a PHP value when a record lacks a valid stored rate', () => {
+  assert.equal(journalPnlInCurrency({ ...records[0], usdToPhp: 0 }, 'PHP'), null);
 });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import styles from "./styles/Journal.module.css";
-import type { JournalTrade } from '../utils/journalAnalytics';
+import { journalPnlInCurrency } from '../utils/journalAnalytics';
+import type { JournalCurrency, JournalTrade } from '../utils/journalAnalytics';
 import JournalAnalytics from './journalAnalytics';
 
 type Trade = JournalTrade;
@@ -22,6 +23,7 @@ const Journal: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [usdToPhpRate, setUsdToPhpRate] = useState<number>(56.50);
+  const [displayCurrency, setDisplayCurrency] = useState<JournalCurrency>('USD');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const currentDate = new Date();
     return `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
@@ -95,7 +97,6 @@ const Journal: React.FC = () => {
         const data = await response.json();
         if (data.rates && data.rates.PHP) {
           setUsdToPhpRate(data.rates.PHP);
-          setFormData(prev => ({ ...prev, usdToPhp: data.rates.PHP.toString() }));
         }
       } catch (error) {
         console.error('Failed to fetch exchange rate, using default:', error);
@@ -116,6 +117,9 @@ const Journal: React.FC = () => {
     
     try {
       const token = localStorage.getItem('token');
+      const conversionRate = editingId
+        ? Number(formData.usdToPhp) || usdToPhpRate
+        : usdToPhpRate;
       
       if (editingId) {
         // Update existing trade via API
@@ -129,7 +133,7 @@ const Journal: React.FC = () => {
             date: formData.date,
             pair: formData.pair,
             pnlUsd: parseFloat(formData.pnlUsd),
-            usdToPhp: usdToPhpRate,
+            usdToPhp: conversionRate,
           }),
         });
         if (response.status === 401) {
@@ -148,7 +152,7 @@ const Journal: React.FC = () => {
                 date: formData.date,
                 pair: formData.pair.toUpperCase(),
                 pnlUsd: parseFloat(formData.pnlUsd),
-                usdToPhp: usdToPhpRate
+                usdToPhp: conversionRate
               }
             : trade
         ));
@@ -165,7 +169,7 @@ const Journal: React.FC = () => {
             date: formData.date,
             pair: formData.pair,
             pnlUsd: parseFloat(formData.pnlUsd),
-            usdToPhp: usdToPhpRate,
+            usdToPhp: conversionRate,
           }),
         });
         if (response.status === 401) {
@@ -182,7 +186,7 @@ const Journal: React.FC = () => {
           date: formData.date,
           pair: formData.pair.toUpperCase(),
           pnlUsd: parseFloat(formData.pnlUsd),
-          usdToPhp: usdToPhpRate
+          usdToPhp: conversionRate
         };
         setTrades([newTrade, ...trades]);
         setCurrentPage(1);
@@ -327,6 +331,22 @@ const Journal: React.FC = () => {
 
   const stats = calculateStats(filteredTrades);
   const allTimeStats = calculateStats(trades);
+  const formatDisplayPnl = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: displayCurrency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  const pnlInDisplayCurrency = (trade: Trade) => journalPnlInCurrency(trade, displayCurrency);
+  const sumPnl = (list: Trade[]) => {
+    let total = 0;
+    for (const trade of list) {
+      const value = pnlInDisplayCurrency(trade);
+      if (value === null) return null;
+      total += value;
+    }
+    return total;
+  };
+  const allTimeDisplayPnl = sumPnl(trades);
+  const monthTrades = (month: string) => trades.filter((trade) => {
+    const date = parseTradeDate(trade.date);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === month;
+  });
   return (
     <div className={styles.journal}>
       <div className="container">
@@ -363,7 +383,7 @@ const Journal: React.FC = () => {
           </div>
         </div>
 
-        <JournalAnalytics trades={trades} loading={loadingTrades} error={loadError} />
+        <JournalAnalytics trades={trades} loading={loadingTrades} error={loadError} currency={displayCurrency} onCurrencyChange={setDisplayCurrency} />
 
         {/* Month Cards Section */}
         <div className={styles.monthsSection}>
@@ -384,8 +404,8 @@ const Journal: React.FC = () => {
               <div className={styles.monthCardStats}>
                 <div className={styles.monthCardStat}>
                   <span className={styles.monthCardStatLabel}>Total PnL</span>
-                  <span className={`${styles.monthCardStatValue} ${allTimeStats.totalPnlUsd >= 0 ? styles.profit : styles.loss}`}>
-                    ${allTimeStats.totalPnlUsd.toFixed(2)}
+                  <span className={`${styles.monthCardStatValue} ${allTimeDisplayPnl === null || trades.length === 0 ? '' : allTimeDisplayPnl >= 0 ? styles.profit : styles.loss}`}>
+                    {allTimeDisplayPnl === null || trades.length === 0 ? '—' : formatDisplayPnl(allTimeDisplayPnl)}
                   </span>
                 </div>
                 <div className={styles.monthCardStat}>
@@ -414,16 +434,8 @@ const Journal: React.FC = () => {
                   <div className={styles.monthCardStats}>
                     <div className={styles.monthCardStat}>
                       <span className={styles.monthCardStatLabel}>PnL</span>
-                      <span className={`${styles.monthCardStatValue} ${trades.filter(t => {
-                        const date = parseTradeDate(t.date);
-                        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-                        return monthKey === month;
-                      }).reduce((sum, t) => sum + t.pnlUsd, 0) >= 0 ? styles.profit : styles.loss}`}>
-                        ${trades.filter(t => {
-                          const date = parseTradeDate(t.date);
-                          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-                          return monthKey === month;
-                        }).reduce((sum, t) => sum + t.pnlUsd, 0).toFixed(2)}
+                      <span className={`${styles.monthCardStatValue} ${sumPnl(monthTrades(month)) === null ? '' : sumPnl(monthTrades(month))! >= 0 ? styles.profit : styles.loss}`}>
+                        {sumPnl(monthTrades(month)) === null ? '—' : formatDisplayPnl(sumPnl(monthTrades(month))!)}
                       </span>
                     </div>
                     <div className={styles.monthCardStat}>
@@ -501,11 +513,11 @@ const Journal: React.FC = () => {
             </div>
           ) : (
             paginatedTrades.map((trade) => (
-              <div key={trade.id} className={`${styles.tradeCard} ${trade.pnlUsd >= 0 ? styles.profitCard : styles.lossCard}`}>
+              <div key={trade.id} className={`${styles.tradeCard} ${(pnlInDisplayCurrency(trade) ?? 0) >= 0 ? styles.profitCard : styles.lossCard}`}>
                 <div className={styles.tradeCardHeader}>
                   <div className={styles.tradePair}>{trade.pair}</div>
-                  <div className={`${styles.tradePnl} ${trade.pnlUsd >= 0 ? styles.profit : styles.loss}`}>
-                    ${trade.pnlUsd.toFixed(2)}
+                  <div className={`${styles.tradePnl} ${(pnlInDisplayCurrency(trade) ?? 0) >= 0 ? styles.profit : styles.loss}`}>
+                    {pnlInDisplayCurrency(trade) === null ? '—' : formatDisplayPnl(pnlInDisplayCurrency(trade)!)}
                   </div>
                 </div>
                 <div className={styles.tradeCardBody}>
@@ -516,12 +528,6 @@ const Journal: React.FC = () => {
                   <div className={styles.tradeDetail}>
                     <span className={styles.tradeDetailLabel}>USD/PHP:</span>
                     <span className={styles.tradeDetailValue}>{trade.usdToPhp.toFixed(4)}</span>
-                  </div>
-                  <div className={styles.tradeDetail}>
-                    <span className={styles.tradeDetailLabel}>PHP PnL:</span>
-                    <span className={`${styles.tradeDetailValue} ${(trade.pnlUsd * trade.usdToPhp) >= 0 ? styles.profit : styles.loss}`}>
-                      ₱{(trade.pnlUsd * trade.usdToPhp).toFixed(2)}
-                    </span>
                   </div>
                 </div>
                 <div className={styles.tradeCardActions}>
