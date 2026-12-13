@@ -15,7 +15,15 @@ import { syncDailyCalendar } from './api/news';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean),
+);
+app.use(cors({
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
+}));
 app.use(bodyParser.json());
 
 function bridge(handler: (request: Request) => Promise<Response>): RequestHandler {

@@ -10,8 +10,8 @@ TraderCal is a React and TypeScript trading toolkit with forex and leverage calc
 ## Local setup
 
 1. Install dependencies with `npm install`.
-2. Copy `.env.example` to `.env` and set `DATABASE_URL` and a long, unique `JWT_SECRET`.
-3. Configure `CRON_SECRET` for the protected daily calendar scheduler. XOOMAR currently requires no API key for this personal-use integration. Optional `CALENDAR_WARNING_BEFORE_MINUTES` and `CALENDAR_WARNING_AFTER_MINUTES` values default to `30`.
+2. Copy `.env.example` to `.env` and set `DATABASE_URL`, a cryptographically random `JWT_SECRET`, and a separate random `CRON_SECRET`. Leave neither secret blank or use a sample value in production.
+3. Set `CORS_ORIGINS` to a comma-separated list of trusted frontend origins if the API is hosted separately; local development defaults to `http://localhost:5173`. XOOMAR currently requires no API key for this personal-use integration. Optional `CALENDAR_WARNING_BEFORE_MINUTES` and `CALENDAR_WARNING_AFTER_MINUTES` values default to `30`.
 4. Apply database migrations with `npm run db:migrate` after checking that the migration is appropriate for the target database.
 5. Run the API with `npm run server` and the frontend with `npm run dev` in separate terminals.
 
