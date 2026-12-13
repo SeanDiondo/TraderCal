@@ -1,4 +1,5 @@
 .header {
+  --header-height: 64px;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -10,7 +11,7 @@
 
 .row {
   display: flex;
-  min-height: 64px;
+  min-height: var(--header-height);
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -210,20 +211,25 @@
 
   .nav {
     position: fixed;
-    top: 64px;
+    top: var(--header-height);
     right: 0;
     bottom: 0;
-    left: 0;
+    left: auto;
     z-index: 25;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    max-height: calc(100dvh - 64px);
-    padding: 0.75rem max(4vw, 1rem) 2rem;
+    width: min(100vw, 24rem);
+    max-width: 100%;
+    max-height: calc(100vh - var(--header-height));
+    max-height: calc(100dvh - var(--header-height));
+    padding: 0.75rem max(1.25rem, env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: white;
-    box-shadow: 0 12px 18px rgba(0, 0, 0, 0.08);
+    border-left: 1px solid var(--border);
+    box-shadow: -12px 12px 28px rgba(0, 0, 0, 0.12);
     visibility: hidden;
     transform: translateX(100%);
     transition: transform 0.25s ease, visibility 0s linear 0.25s;
@@ -298,8 +304,12 @@
 }
 
 @media (max-width: 420px) {
+  .header {
+    --header-height: 60px;
+  }
+
   .row {
-    min-height: 60px;
+    gap: 0.5rem;
   }
 
   .logo {
@@ -309,12 +319,13 @@
 
   .logo img {
     height: 32px;
-    max-width: 24vw;
+    max-width: 20vw;
+    flex: 0 1 auto;
   }
 
   .nav {
-    top: 60px;
-    max-height: calc(100dvh - 60px);
+    max-height: calc(100vh - var(--header-height));
+    max-height: calc(100dvh - var(--header-height));
   }
 }
 
