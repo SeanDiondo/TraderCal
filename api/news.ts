@@ -13,7 +13,11 @@ export async function GET() {
     ]);
     const sync = syncRows[0];
     return Response.json({
-      success: true, data: events.map(event => ({ ...event, scheduledAt: event.scheduledAt.toISOString() })),
+      success: true, data: events.map(event => ({
+        id: event.id, name: event.eventName, source: event.source, importance: event.importance,
+        scheduledAt: event.scheduledAt.toISOString(), periodLabel: event.periodLabel,
+        previous: event.previous, actual: event.actual, forecast: event.forecast, unit: event.unit,
+      })),
       sync: {
         lastSuccessAt: sync?.lastSuccessAt?.toISOString() ?? null,
         lastError: sync?.lastError ?? null,
