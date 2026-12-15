@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PasswordField from './passwordField';
 import styles from './styles/Auth.module.css';
 
 const Login: React.FC = () => {
@@ -24,7 +25,7 @@ const Login: React.FC = () => {
       if (data.success) {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
-        window.location.href = '/journal';
+        window.location.assign('/journal');
       } else {
         setError(data.message || 'Login failed');
       }
@@ -39,30 +40,23 @@ const Login: React.FC = () => {
     <div className={styles.authContainer}>
       <div className={styles.authCard}>
         <h1 className={styles.title}>Login</h1>
-        {error && <div className={styles.error}>{error}</div>}
+        {error && <div role="alert" className={styles.error}>{error}</div>}
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.formGroup}>
             <label htmlFor="email">Email</label>
             <input
               type="email"
               id="email"
+              name="email"
+              autoComplete="username"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               className={styles.input}
             />
           </div>
-          <div className={styles.formGroup}>
-            <label htmlFor="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className={styles.input}
-            />
-          </div>
+          <PasswordField id="password" autoComplete="current-password" value={password} onChange={setPassword} />
           <button type="submit" className={styles.button} disabled={loading}>
             {loading ? 'Logging in...' : 'Login'}
           </button>

@@ -2,9 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import styles from './styles/navbar.module.css';
 
+// For menu visibility only. The API verifies the signature and feed permissions.
+function sessionExpiry() {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) return 0;
+    const [header, payload, signature, extra] = token.split('.');
+    if (!header || !payload || !signature || extra !== undefined) return 0;
+    const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return Number.isSafeInteger(exp) ? exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+
 const Navbar: React.FC = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(localStorage.getItem('token')));
+  const [isLoggedIn, setIsLoggedIn] = useState(() => sessionExpiry() > Date.now());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -18,6 +32,24 @@ const Navbar: React.FC = () => {
     setDark(!dark);
     try { localStorage.setItem('tradercal-theme', theme); } catch { /* Session only */ }
   };
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const syncSession = () => {
+      window.clearTimeout(timer);
+      const remaining = sessionExpiry() - Date.now();
+      setIsLoggedIn(remaining > 0);
+      if (remaining > 0) timer = window.setTimeout(syncSession, Math.min(remaining, 2147483647));
+    };
+    syncSession();
+    window.addEventListener('storage', syncSession);
+    window.addEventListener('pageshow', syncSession);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('storage', syncSession);
+      window.removeEventListener('pageshow', syncSession);
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: PointerEvent) => {

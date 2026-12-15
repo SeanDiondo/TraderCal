@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PasswordField from './passwordField';
 import styles from './styles/Auth.module.css';
 
 const Register: React.FC = () => {
@@ -35,7 +36,7 @@ const Register: React.FC = () => {
       const data = await response.json();
 
       if (data.success) {
-        window.location.href = '/login';
+        window.location.assign('/login');
       } else {
         setError(data.message || 'Registration failed');
       }
@@ -50,13 +51,16 @@ const Register: React.FC = () => {
     <div className={styles.authContainer}>
       <div className={styles.authCard}>
         <h1 className={styles.title}>Register</h1>
-        {error && <div className={styles.error}>{error}</div>}
+        {error && <div role="alert" className={styles.error}>{error}</div>}
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.formGroup}>
             <label htmlFor="name">Name</label>
             <input
               type="text"
               id="name"
+              name="name"
+              autoComplete="name"
+              placeholder="Your name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -68,34 +72,18 @@ const Register: React.FC = () => {
             <input
               type="email"
               id="email"
+              name="email"
+              autoComplete="username"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               className={styles.input}
             />
           </div>
-          <div className={styles.formGroup}>
-            <label htmlFor="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className={styles.input}
-            />
-          </div>
-          <div className={styles.formGroup}>
-            <label htmlFor="confirmPassword">Confirm Password</label>
-            <input
-              type="password"
-              id="confirmPassword"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              className={styles.input}
-            />
-          </div>
+          <PasswordField id="password" autoComplete="new-password" value={password} onChange={setPassword} />
+          <PasswordField id="confirmPassword" autoComplete="new-password"
+            value={confirmPassword} onChange={setConfirmPassword} />
           <button type="submit" className={styles.button} disabled={loading}>
             {loading ? 'Registering...' : 'Register'}
           </button>
