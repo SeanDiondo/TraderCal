@@ -1,23 +1,19 @@
-import React from "react";
-import styles from "./styles/Footer.module.css";
+import { Link } from 'react-router-dom';
+import styles from './styles/Footer.module.css';
 
-const Footer: React.FC = () => {
+export default function Footer() {
   return (
     <footer className={styles.footer}>
-      <div className="container">
-        <div className={styles.grid}>
-          <div className={styles.copy}>
-            <div className={styles.brand}>©2026 TraderCal. All rights reserved</div>
-            <p className={styles.disclaimer}>
-            </p>
-          </div>
-          <nav className={styles.links} aria-label="Footer">
-            <a href="#feedback" id="contact">Feedback</a>
-          </nav>
-        </div>
+      <div className={`container ${styles.row}`}>
+        <Link to="/" className={styles.brand}><img src="/favicon.svg" width="26" height="26" alt="" />TraderCal</Link>
+        <nav aria-label="Footer">
+          <Link to="/leverage-calculator">Leverage</Link>
+          <Link to="/calculator">Forex &amp; indices</Link>
+          <Link to="/news">News</Link>
+          <Link to="/contact">Feedback</Link>
+        </nav>
+        <small>&copy; {new Date().getFullYear()} TraderCal</small>
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}

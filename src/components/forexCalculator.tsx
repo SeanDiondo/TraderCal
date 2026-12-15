@@ -155,30 +155,30 @@ const ForexCalculator: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #ffffff 0%, #dcfce7 25%, #f3f4f6 50%, #fee2e2 75%, #f9fafb 100%)', padding: '20px 0' }}>
+    <div style={{ minHeight: '100vh', padding: '20px 0' }}>
       <div className="container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {symbol && !match && <p role="status">Pair unsupported. Select an instrument manually.</p>}
-        <h1 style={{ fontSize: '1.8rem', fontWeight: '700', color: '#1a1a2e', marginBottom: '0.5rem', textAlign: 'center' }}>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: '700', color: 'var(--text)', marginBottom: '0.5rem', textAlign: 'center' }}>
           Forex & Commodities Calculator
         </h1>
-        <p style={{ fontSize: '0.9rem', color: '#666', textAlign: 'center', marginBottom: '1.5rem' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--muted)', textAlign: 'center', marginBottom: '1.5rem' }}>
           Calculate lot sizes, pip values, and potential profit/loss
         </p>
 
         <div style={{ maxWidth: '1000px', margin: '0 auto 2rem', width: '100%' }}>
-          <h3 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#0d1a26', marginBottom: '1.5rem', marginTop: 0, textAlign: 'center' }}>Understanding Forex & Indices Trading</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
-            <div style={{ padding: '1.5rem', background: '#f9fafb', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)' }}>
-              <h4 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'black', marginBottom: '0.75rem', marginTop: 0 }}>Pips (Percentage in Point)</h4>
-              <p style={{ fontSize: '0.95rem', color: '#333', lineHeight: '1.6', marginBottom: '0' }}>A pip is the standard unit for measuring price movements in forex. For most currency pairs (EUR/USD, GBP/USD), a pip equals 0.0001 (4th decimal place). For JPY pairs (USD/JPY, EUR/JPY), a pip equals 0.01 (2nd decimal place). Commodities like Gold (XAU/USD) use 0.10 increments, while indices vary by exchange.</p>
+          <h3 style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--text)', marginBottom: '1.5rem', marginTop: 0, textAlign: 'center' }}>Understanding Forex & Indices Trading</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '1.5rem' }}>
+            <div style={{ padding: '1.5rem', background: 'var(--card-2)', borderRadius: '12px', boxShadow: 'var(--shadow)' }}>
+              <h4 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--text)', marginBottom: '0.75rem', marginTop: 0 }}>Pips (Percentage in Point)</h4>
+              <p style={{ fontSize: '0.95rem', color: 'var(--text)', lineHeight: '1.6', marginBottom: '0' }}>A pip is the standard unit for measuring price movements in forex. For most currency pairs (EUR/USD, GBP/USD), a pip equals 0.0001 (4th decimal place). For JPY pairs (USD/JPY, EUR/JPY), a pip equals 0.01 (2nd decimal place). Commodities like Gold (XAU/USD) use 0.10 increments, while indices vary by exchange.</p>
             </div>
-            <div style={{ padding: '1.5rem', background: '#f9fafb', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)' }}>
-              <h4 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'black', marginBottom: '0.75rem', marginTop: 0 }}>Lot Size</h4>
-              <p style={{ fontSize: '0.95rem', color: '#333', lineHeight: '1.6', marginBottom: '0' }}>Determines your trading volume. Standard Lot = 100,000 units, Mini Lot = 10,000 units, Micro Lot = 1,000 units. Larger lots mean higher profit potential but also greater risk. Always calculate your position size based on your risk tolerance.</p>
+            <div style={{ padding: '1.5rem', background: 'var(--card-2)', borderRadius: '12px', boxShadow: 'var(--shadow)' }}>
+              <h4 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--text)', marginBottom: '0.75rem', marginTop: 0 }}>Lot Size</h4>
+              <p style={{ fontSize: '0.95rem', color: 'var(--text)', lineHeight: '1.6', marginBottom: '0' }}>Determines your trading volume. Standard Lot = 100,000 units, Mini Lot = 10,000 units, Micro Lot = 1,000 units. Larger lots mean higher profit potential but also greater risk. Always calculate your position size based on your risk tolerance.</p>
             </div>
-            <div style={{ padding: '1.5rem', background: '#f9fafb', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)' }}>
-              <h4 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'black', marginBottom: '0.75rem', marginTop: 0 }}>Commodities & Indices</h4>
-              <p style={{ fontSize: '0.95rem', color: '#333', lineHeight: '1.6', marginBottom: '0' }}>These instruments have different contract sizes and pip values. Gold (XAU) typically has a contract size of 100 oz per lot, Silver (XAG) 5,000 oz, and Oil 1,000 barrels. Indices trade in points with varying values. Always check your broker's specifications.</p>
+            <div style={{ padding: '1.5rem', background: 'var(--card-2)', borderRadius: '12px', boxShadow: 'var(--shadow)' }}>
+              <h4 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--text)', marginBottom: '0.75rem', marginTop: 0 }}>Commodities & Indices</h4>
+              <p style={{ fontSize: '0.95rem', color: 'var(--text)', lineHeight: '1.6', marginBottom: '0' }}>These instruments have different contract sizes and pip values. Gold (XAU) typically has a contract size of 100 oz per lot, Silver (XAG) 5,000 oz, and Oil 1,000 barrels. Indices trade in points with varying values. Always check your broker's specifications.</p>
             </div>
           </div>
         </div>

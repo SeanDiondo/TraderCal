@@ -1,20 +1,19 @@
 .news {
   min-height: 100vh;
-  background: linear-gradient(135deg, #ffffff 0%, #dcfce7 25%, #f3f4f6 50%, #fee2e2 75%, #f9fafb 100%);
   padding: 40px 0;
 }
 
 .title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1a1a2e;
+  color: var(--text);
   margin-bottom: 0.5rem;
   text-align: center;
 }
 
 .subtitle {
   font-size: 1rem;
-  color: #666;
+  color: var(--muted);
   text-align: center;
   margin-bottom: 2rem;
 }
@@ -25,7 +24,7 @@
   text-align: center;
   padding: 3rem;
   font-size: 1.1rem;
-  color: #666;
+  color: var(--muted);
 }
 
 .toolbar {
@@ -36,7 +35,7 @@
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  color: #666;
+  color: var(--muted);
   font-size: 0.85rem;
 }
 
@@ -44,42 +43,42 @@
   border: 0;
   border-radius: 6px;
   padding: 0.65rem 1rem;
-  color: #fff;
-  background: #16a34a;
+  color: white;
+  background: var(--primary);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
-.refreshButton:hover:not(:disabled) { background: #15803d; }
+.refreshButton:hover:not(:disabled) { background: var(--primary); }
 .refreshButton:disabled { opacity: 0.65; cursor: wait; }
 .error p { margin: 0 0 0.75rem; }
 .error .refreshButton { margin-top: 0.25rem; }
 
 .error {
-  color: #ef4444;
+  color: var(--danger);
 }
 
 .stale {
   max-width: 900px;
   margin: 0 auto 1.5rem;
   padding: 1rem 1.25rem;
-  color: #854d0e;
-  background: #fef9c3;
-  border: 1px solid #facc15;
+  color: var(--warning);
+  background: var(--amber);
+  border: 1px solid var(--warning);
   border-radius: 8px;
   line-height: 1.5;
 }
 
 .section { max-width: 900px; margin: 2rem auto; }
-.sectionTitle { color: #1a1a2e; font-size: 1.35rem; margin: 0 0 1rem; }
-.sectionEmpty { color: #666; background: rgba(255,255,255,.7); padding: 1.25rem; border-radius: 8px; }
-.countdown { color: #166534; font-weight: 700; font-variant-numeric: tabular-nums; }
-.activeCountdown { color: #b91c1c; font-weight: 700; font-variant-numeric: tabular-nums; }
-.eventCardActive { border: 2px solid #ef4444; box-shadow: 0 4px 16px rgba(239,68,68,.18); }
-.activeBadge { background: #fee2e2; color: #b91c1c; border-radius: 20px; padding: .3rem .65rem; font-size: .75rem; font-weight: 800; }
-.warning { background: #fff1f2; color: #9f1239; border-left: 4px solid #ef4444; padding: .75rem; border-radius: 4px; font-weight: 600; }
-.period { color: #666; font-size: .9rem; margin: 0 0 .75rem; }
+.sectionTitle { color: var(--text); font-size: 1.35rem; margin: 0 0 1rem; }
+.sectionEmpty { color: var(--muted); background: var(--card); padding: 1.25rem; border-radius: 8px; }
+.countdown { color: var(--link); font-weight: 700; font-variant-numeric: tabular-nums; }
+.activeCountdown { color: var(--danger); font-weight: 700; font-variant-numeric: tabular-nums; }
+.eventCardActive { border: 2px solid var(--danger); box-shadow: var(--shadow); }
+.activeBadge { background: var(--blush); color: var(--danger); border-radius: 20px; padding: .3rem .65rem; font-size: .75rem; font-weight: 800; }
+.warning { background: var(--blush); color: var(--danger); border-left: 4px solid var(--danger); padding: .75rem; border-radius: 4px; font-weight: 600; }
+.period { color: var(--muted); font-size: .9rem; margin: 0 0 .75rem; }
 
 .legend {
   display: flex;
@@ -96,18 +95,18 @@
   background: rgba(251, 191, 36, 0.1);
   border: 1px solid rgba(251, 191, 36, 0.3);
   border-radius: 8px;
-  border-left: 4px solid #f59e0b;
+  border-left: 4px solid var(--warning);
 }
 
 .fallbackNotice p {
   font-size: 0.9rem;
-  color: #666;
+  color: var(--muted);
   margin: 0;
   line-height: 1.5;
 }
 
 .fallbackNotice a {
-  color: #22c55e;
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -116,7 +115,7 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.9rem;
-  color: #333;
+  color: var(--text);
 }
 
 .impactDot {
@@ -126,19 +125,19 @@
 }
 
 .highImpact {
-  background-color: #ef4444;
+  background-color: #b52d40;
 }
 
 .mediumImpact {
-  background-color: #f59e0b;
+  background-color: #926013;
 }
 
 .lowImpact {
-  background-color: #22c55e;
+  background-color: var(--primary);
 }
 
 .unknownImpact {
-  background-color: #6b7280;
+  background-color: #52655f;
 }
 
 .eventsList {
@@ -149,17 +148,17 @@
 }
 
 .eventCard {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--card);
   border-radius: 12px;
   padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .eventCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow);
 }
 
 .eventHeader {
@@ -182,25 +181,25 @@
 .country {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #333;
+  color: var(--text);
   padding: 0.25rem 0.5rem;
-  background: #f3f4f6;
+  background: var(--card-2);
   border-radius: 4px;
 }
 
 .currency {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #666;
+  color: var(--muted);
   padding: 0.25rem 0.5rem;
-  background: #f3f4f6;
+  background: var(--card-2);
   border-radius: 4px;
 }
 
 .eventName {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #0d1a26;
+  color: var(--text);
   margin: 0 0 0.75rem 0;
 }
 
@@ -209,7 +208,7 @@
   gap: 1rem;
   margin-bottom: 1rem;
   font-size: 0.9rem;
-  color: #666;
+  color: var(--muted);
 }
 
 .date {
@@ -217,7 +216,7 @@
 }
 
 .time {
-  color: #666;
+  color: var(--muted);
 }
 
 .eventData {
@@ -225,7 +224,7 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 1rem;
   padding-top: 1rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border);
 }
 
 .dataPoint {
@@ -235,7 +234,7 @@
 .dataLabel {
   display: block;
   font-size: 0.8rem;
-  color: #666;
+  color: var(--muted);
   margin-bottom: 0.25rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -244,25 +243,25 @@
 .dataValue {
   font-size: 1rem;
   font-weight: 700;
-  color: #1a1a2e;
+  color: var(--text);
 }
 
 .note {
   max-width: 900px;
   margin: 2rem auto 0;
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--card);
   border-radius: 8px;
-  border-left: 4px solid #22c55e;
+  border-left: 4px solid var(--link);
 }
 
 .note p {
   font-size: 0.85rem;
-  color: #666;
+  color: var(--muted);
   margin: 0;
   line-height: 1.5;
 }
-.note a { color: #15803d; font-weight: 700; }
+.note a { color: var(--link); font-weight: 700; }
 
 @media (max-width: 768px) {
   .news { padding: 28px 0; }
@@ -289,7 +288,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 0.5rem;
-    background: #f9fafb;
+    background: var(--card-2);
     border-radius: 4px;
   }
 }

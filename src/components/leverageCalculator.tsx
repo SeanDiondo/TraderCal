@@ -98,12 +98,12 @@ const LeverageCalculator: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #ffffff 0%, #dcfce7 25%, #f3f4f6 50%, #fee2e2 75%, #f9fafb 100%)', padding: '20px 0' }}>
+    <div style={{ minHeight: '100vh', padding: '20px 0' }}>
       <div className="container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <h1 style={{ fontSize: '1.8rem', fontWeight: '700', color: '#1a1a2e', marginBottom: '0.5rem', textAlign: 'center' }}>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: '700', color: 'var(--text)', marginBottom: '0.5rem', textAlign: 'center' }}>
           Futures Leverage Calculator
         </h1>
-        <p style={{ fontSize: '0.9rem', color: '#666', textAlign: 'center', marginBottom: '1.5rem' }}>
+        <p style={{ fontSize: '0.9rem', color: 'var(--muted)', textAlign: 'center', marginBottom: '1.5rem' }}>
           Calculate your leverage, position size, and risk/reward ratios for futures trading
         </p>
         

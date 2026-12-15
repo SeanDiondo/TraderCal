@@ -1,65 +1,21 @@
 .journal {
   min-height: 100vh;
-  background: linear-gradient(135deg, #ffffff 0%, #dcfce7 25%, #f3f4f6 50%, #fee2e2 75%, #f9fafb 100%);
   padding: 40px 0;
 }
 
 .title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1a1a2e;
-  margin-bottom: 0.5rem;
-  text-align: center;
+  color: var(--text);
+  margin: 0 0 8px;
+  text-align: left;
 }
 
 .subtitle {
   font-size: 1rem;
-  color: #666;
-  text-align: center;
+  color: var(--muted);
+  text-align: left;
   margin-bottom: 2rem;
-}
-
-.statsBar {
-  display: flex;
-  justify-content: center;
-  gap: 2rem;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-  background: rgba(255, 255, 255, 0.9);
-  padding: 1rem 2rem;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.statItem {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.statLabel {
-  font-size: 0.85rem;
-  color: #666;
-  font-weight: 600;
-}
-
-.statValue {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-
-.statValue.win {
-  color: #22c55e;
-}
-
-.statValue.loss {
-  color: #ef4444;
-}
-
-.statValue.profit {
-  color: #22c55e;
 }
 
 .journalActions {
@@ -71,9 +27,9 @@
 }
 
 .exportButton {
-  background: white;
-  border: 1px solid #16a34a;
-  color: #166534;
+  background: var(--card);
+  border: 1px solid var(--link);
+  color: var(--link);
   border-radius: 6px;
   font-size: 0.95rem;
   font-weight: 600;
@@ -81,7 +37,7 @@
   cursor: pointer;
 }
 
-.exportButton:hover:enabled { background: #f0fdf4; }
+.exportButton:hover:enabled { background: var(--mint); }
 .exportButton:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .addButton {
@@ -90,7 +46,7 @@
   max-width: 200px;
   margin: 0;
   padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  background: var(--primary);
   color: white;
   border: none;
   border-radius: 6px;
@@ -102,22 +58,22 @@
 
 .addButton:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(34, 197, 94, 0.3);
+  box-shadow: var(--shadow);
 }
 
 .form {
   max-width: 100%;
   margin: 0 auto 2rem;
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--card);
   border-radius: 8px;
   padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
 }
 
 .formError {
   margin: 0 0 1rem;
-  color: #b91c1c;
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -135,14 +91,14 @@
   min-width: 0;
 }
 
-.priceField small { font-weight: 400; color: #64748b; }
+.priceField small { font-weight: 400; color: var(--muted); }
 
 .formInput {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
   padding: 0.6rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--control);
   border-radius: 4px;
   font-size: 0.9rem;
   transition: border-color 0.2s;
@@ -150,14 +106,14 @@
 
 .formInput:focus {
   outline: none;
-  border-color: #22c55e;
+  border-color: var(--link);
 }
 
 .submitButton {
   grid-column: -2 / -1;
   justify-self: end;
   padding: 0.6rem 1.5rem;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  background: var(--primary);
   color: white;
   border: none;
   border-radius: 4px;
@@ -169,436 +125,76 @@
 
 .submitButton:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(34, 197, 94, 0.3);
+  box-shadow: var(--shadow);
 }
 
-.preview {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem;
-  background: #f9fafb;
-  border-radius: 4px;
-  margin-top: 1rem;
-  border: 1px solid #e5e7eb;
-}
-
-.previewLabel {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #666;
-}
-
-.previewValue {
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.previewValue.profit {
-  color: #22c55e;
-}
-
-.previewValue.loss {
-  color: #ef4444;
-}
-
-.editButton {
-  padding: 0.4rem 0.8rem;
-  background: #22c55e;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  margin-right: 0.5rem;
-  transition: background 0.2s;
-}
-
-.editButton:hover {
-  background: #16a34a;
-}
-
-.deleteButton {
-  padding: 0.4rem 0.8rem;
-  background: #ef4444;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.deleteButton:hover {
-  background: #dc2626;
-}
-
-.noTrades {
-  text-align: center;
-  padding: 3rem;
-  font-size: 1rem;
-  color: #666;
-  background: #f9fafb;
-  border-radius: 8px;
-}
-
-.tradesGrid {
+.tradesGrid, .monthCardsGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
+  gap: 16px;
 }
-
-@media (max-width: 1024px) and (min-width: 769px) {
-  .tradesGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.tradesGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.tradeCard, .monthCard, .noTrades {
+  min-width: 0;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 1.5rem;
-}
-
-.pageButton {
-  padding: 0.6rem 1rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: white;
-  color: #1a1a2e;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pageButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pageStatus {
-  color: #666;
-  font-weight: 600;
-}
-
-.tradeCard {
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 2px solid rgba(0, 0, 0, 0.1);
-  transition: all 0.2s;
-}
-
-.tradeCard:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-}
-
-.tradeCard.profitCard {
-  border-color: rgba(34, 197, 94, 0.3);
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.05) 0%, rgba(255, 255, 255, 0.95) 100%);
-}
-
-.tradeCard.lossCard {
-  border-color: rgba(239, 68, 68, 0.3);
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.05) 0%, rgba(255, 255, 255, 0.95) 100%);
-}
-
-.tradeCardHeader {
+.tradeCard { display: flex; flex-direction: column; }
+.tradeCardHeader, .tradeDetail, .monthCardHeader, .monthCardStats, .tradeCardActions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #e5e7eb;
+  gap: 12px;
 }
-
-.tradePair {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-
-.tradePnl {
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-.tradeCardBody {
-  margin-bottom: 1rem;
-}
-
-.tradeDetail {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.tradeDetail:last-child {
-  border-bottom: none;
-}
-
-.tradeDetailLabel {
-  font-size: 0.85rem;
-  color: #666;
-  font-weight: 600;
-}
-
-.tradeDetailValue {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-
-.tradeCardActions {
-  display: flex;
-  gap: 0.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid #e5e7eb;
-}
-
-.tradeCardActions .editButton,
-.tradeCardActions .deleteButton {
-  flex: 1;
-  padding: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.monthsSection {
-  margin-bottom: 2rem;
-}
-
-.monthsHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.monthsHeaderActions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.chartButton {
-  padding: 0.5rem 1.25rem;
-  background: white;
-  color: #666;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.chartButton:hover {
-  border-color: #22c55e;
-  color: #22c55e;
-}
-
-.chartButton.active {
-  background: #22c55e;
-  color: white;
-  border-color: #22c55e;
-}
-
-.monthsTitle {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin: 0;
-}
-
-.createMonthButton {
-  padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  color: white;
-  border: none;
+.tradeCardHeader { flex-wrap: wrap; font-size: 20px; letter-spacing: -.025em; font-weight: 700; }
+.tradeCardBody { flex: 1; margin: 12px 0; }
+.tradeDetail { padding: 6px 0; font-size: 14px; }
+.tradeDetailLabel { color: var(--muted); flex-shrink: 0; }
+.tradeDetailValue { text-align: right; font-weight: 600; }
+.profit { color: var(--success); }
+.loss, .deleteButton { color: var(--danger); }
+.tradeCardActions { padding-top: 12px; border-top: 1px solid var(--border); }
+.editButton, .deleteButton, .pageButton {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 0.95rem;
+  background: var(--card);
   font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
 }
-
-.createMonthButton:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(34, 197, 94, 0.4);
-}
-
-.monthCardsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.5rem;
-}
-
-.monthCard {
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 2px solid rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.monthCard:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-}
-
-.monthCard.active {
-  border-color: #22c55e;
-  box-shadow: 0 8px 20px rgba(34, 197, 94, 0.3);
-}
-
-.monthCard.emptyMonth {
-  border-style: dashed;
-  border-color: #d1d5db;
-}
-
-.monthCardHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.monthCardTitle {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin: 0;
-}
-
-.monthCardBadge {
-  padding: 0.25rem 0.75rem;
-  border-radius: 4px;
-  background: #22c55e;
-  color: white;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.monthCardBadge.emptyBadge {
-  background: #d1d5db;
-  color: #666;
-}
-
-.monthCardStats {
-  display: flex;
-  gap: 1rem;
-}
-
-.monthCardStat {
-  flex: 1;
-}
-
-.monthCardStatLabel {
-  display: block;
-  font-size: 0.8rem;
-  color: #666;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-}
-
-.monthCardStatValue {
-  display: block;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-
-.monthCardEmpty {
-  padding: 1rem 0;
-  text-align: center;
-}
-
-.monthCardEmptyText {
-  font-size: 0.9rem;
-  color: #666;
-  font-weight: 600;
-}
-
-.chartSection {
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 12px;
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.chartTitle {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin-bottom: 1rem;
-  text-align: center;
-}
-
-.chartContainer {
-  width: 100%;
-  height: 300px;
-}
-
-.monthSummary {
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 12px;
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.monthSummaryTitle {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin-bottom: 1rem;
-  text-align: center;
-}
-
-.monthSummaryStats {
-  display: flex;
-  justify-content: center;
-  gap: 2rem;
-  flex-wrap: wrap;
-}
-
-.monthSummaryStat {
-  font-size: 0.95rem;
-  color: #666;
-  font-weight: 600;
-}
-
-.monthSummaryStat span {
-  color: #1a1a2e;
-  font-weight: 700;
-}
-
-.legacyStatsBar,
-.legacyChartSection {
-  display: none;
-}
-
+.editButton, .deleteButton { flex: 1; }
+.editButton:hover, .pageButton:hover { background: var(--card-2); }
+.deleteButton:hover { background: var(--blush); }
+.pagination { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.pageButton:disabled { opacity: .5; cursor: default; }
+.pageStatus { font-size: 14px; }
+.noTrades { grid-column: 1 / -1; color: var(--muted); text-align: center; }
+.monthsSection { margin: 32px 0 24px; }
+.monthsTitle { font-size: 21px; margin: 0; }
+.monthCardsGrid { margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.monthCard { cursor: pointer; text-align: left; font: inherit; }
+.monthCard:hover { border-color: var(--link); }
+.monthCard[aria-pressed=true] { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
+.monthCardHeader span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.monthCardStats { margin: 18px 0 14px; color: var(--muted); font-size: 13px; }
+.monthCardStats > span:last-child { text-align: right; }
+.monthCardStats strong { display: block; margin-top: 3px; font-size: 18px; }
+.monthCardStats strong:not(.profit,.loss) { color: var(--text); }
+.winTrack, .winTrack span { display: block; height: 4px; border-radius: 4px; background: var(--border); }
+.winTrack span { background: var(--link); }
 .analyticsSection {
   margin: 0 0 2rem;
   padding: 1.5rem;
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+  background: var(--card);
+  box-shadow: var(--shadow);
 }
 
 .analyticsHeader {
@@ -612,7 +208,7 @@
 .analyticsHint,
 .analysisChart p {
   margin: 0.35rem 0 0;
-  color: #64748b;
+  color: var(--muted);
   font-size: 0.8rem;
   line-height: 1.45;
 }
@@ -627,7 +223,7 @@
 .filters label {
   display: grid;
   gap: 0.25rem;
-  color: #64748b;
+  color: var(--muted);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -636,19 +232,19 @@
 .filters input {
   min-width: 125px;
   padding: 0.55rem 0.65rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--control);
   border-radius: 6px;
-  background: #fff;
-  color: #0f172a;
+  background: var(--card);
+  color: var(--text);
   font: inherit;
   font-size: 0.82rem;
 }
 
-.filters select:disabled { background: #f1f5f9; color: #64748b; }
+.filters select:disabled { background: var(--card-2); color: var(--muted); }
 
 .metricGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
@@ -660,52 +256,52 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.9rem 1rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 9px;
-  background: #f8fafc;
+  background: var(--card-2);
   text-align: left;
   font: inherit;
   cursor: pointer;
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
 
-.metricCard:hover:not(:disabled) { border-color: #86efac; transform: translateY(-1px); }
+.metricCard:hover:not(:disabled) { border-color: var(--link); transform: translateY(-1px); }
 .metricCard:disabled { cursor: not-allowed; opacity: 0.7; }
-.metricSelected { border-color: #16a34a; box-shadow: inset 0 0 0 1px #16a34a, 0 0 0 3px rgba(34, 197, 94, 0.12); background: #f0fdf4; }
+.metricSelected { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link), 0 0 0 3px rgba(34, 197, 94, 0.12); background: var(--mint); }
 
-.metricLabel { color: #64748b; font-size: 0.75rem; font-weight: 700; }
-.metricValue { overflow-wrap: anywhere; color: #0f172a; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-.metricDetail { color: #64748b; font-size: 0.7rem; line-height: 1.35; }
-.positive { color: #15803d; }
-.negative { color: #b91c1c; }
+.metricLabel { color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+.metricValue { overflow-wrap: anywhere; color: var(--text); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.metricDetail { color: var(--muted); font-size: 0.75rem; line-height: 1.35; }
+.positive { color: var(--link); }
+.negative { color: var(--danger); }
 
 .analyticsGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .analysisChart {
   min-width: 0;
   padding: 1rem 0.75rem 0.6rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--card);
 }
 
-.analysisChart h3 { margin: 0; color: #1e293b; font-size: 0.95rem; }
+.analysisChart h3 { margin: 0; color: var(--text); font-size: 0.95rem; }
 .analysisChartBody { width: 100%; height: 260px; margin-top: 0.5rem; }
 .chartTransition { animation: analyticsFadeIn 0.2s ease-out; }
 @keyframes analyticsFadeIn { from { opacity: 0.55; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-.currencyToggle { display: flex; width: max-content; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; background: #fff; }
-.currencyToggle button { border: 0; padding: 0.55rem 0.8rem; color: #475569; background: transparent; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
-.currencyToggle button + button { border-left: 1px solid #cbd5e1; }
-.currencyToggle .currencyActive { color: #fff; background: #16a34a; }
+.currencyToggle { display: flex; width: max-content; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; background: var(--card); }
+.currencyToggle button { border: 0; padding: 0.55rem 0.8rem; color: var(--muted); background: transparent; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.currencyToggle button + button { border-left: 1px solid var(--control); }
+.currencyToggle .currencyActive { color: white; background: var(--primary); }
 .chartEmpty,
-.analyticsNotice { padding: 1.5rem; border-radius: 8px; background: #f8fafc; color: #64748b; text-align: center; }
-.analyticsNotice { margin-bottom: 1rem; color: #991b1b; background: #fef2f2; }
+.analyticsNotice { padding: 1.5rem; border-radius: 8px; background: var(--card-2); color: var(--muted); text-align: center; }
+.analyticsNotice { margin-bottom: 1rem; color: var(--danger); background: var(--blush); }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
+  .metricGrid { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .analyticsHeader { flex-direction: column; }
   .filters { justify-content: flex-start; }
 }
@@ -713,12 +309,6 @@
 @media (max-width: 768px) {
   .title {
     font-size: 1.5rem;
-  }
-
-  .statsBar {
-    flex-direction: column;
-    align-items: center;
-    gap: 1rem;
   }
 
   .formRow {
@@ -733,25 +323,35 @@
     grid-template-columns: 1fr;
   }
 
-  .monthsHeader {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .monthsHeaderActions {
-    width: 100%;
-  }
-
-  .monthCardsGrid {
-    grid-template-columns: 1fr;
-  }
+  .monthCardsGrid { grid-template-columns: 1fr; gap: 10px; }
+  .monthCard { padding: 16px; }
+  .monthCardStats { margin: 10px 0; }
+  .monthCardStats strong { font-size: 16px; }
 
   .analyticsSection { padding: 1rem 0.75rem; }
   .metricGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
   .metricCard { padding: 0.7rem; }
   .metricValue { font-size: 1rem; }
+  .metricLabel { overflow-wrap: anywhere; }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .filters select, .filters input { min-width: 0; width: 100%; }
-  .analyticsGrid { grid-template-columns: 1fr; }
+
   .analysisChartBody { height: 235px; }
+}
+
+.analysisChart :global(.recharts-cartesian-axis-tick-value) { fill: var(--muted); font-size: 12px; }
+.analysisChart :global(.recharts-cartesian-grid) line { stroke: var(--border); }
+.analysisChart :global(.recharts-default-tooltip) {
+  background: var(--card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px;
+}
+.analysisChart :global(.recharts-tooltip-cursor) { fill: var(--card-2); }
+@media (max-width: 768px) {
+  .journal { padding-top: 24px; }
+  .journalActions > button { width: 100%; max-width: none; min-height: 44px; }
+  .currencyToggle { width: 100%; }
+  .currencyToggle button { min-height: 44px; flex: 1; padding-inline: 4px; }
+  .filters label { min-width: 0; }
+  .form { padding: 16px; }
 }

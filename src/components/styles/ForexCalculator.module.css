@@ -1,20 +1,19 @@
 .forexCalculator {
   padding: 60px 0;
   min-height: calc(100vh - 200px);
-  background: linear-gradient(135deg, #ffffff 0%, #dcfce7 25%, #f3f4f6 50%, #fee2e2 75%, #f9fafb 100%);
 }
 
 .title {
   font-size: 2.5rem;
   font-weight: 700;
-  color: #1a1a2e;
+  color: var(--text);
   margin-bottom: 1rem;
   text-align: center;
 }
 
 .subtitle {
   font-size: 1.1rem;
-  color: #666;
+  color: var(--muted);
   text-align: center;
   margin-bottom: 3rem;
 }
@@ -41,20 +40,20 @@
 }
 
 .card {
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e0e0e0;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
 }
 
 .cardTitle {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #1a1a2e;
+  color: var(--text);
   margin-bottom: 1.25rem;
   padding-bottom: 0.75rem;
-  border-bottom: 2px solid black;
+  border-bottom: 1px solid var(--border);
 }
 
 .formGroup {
@@ -65,7 +64,7 @@
   display: block;
   font-size: 0.9rem;
   font-weight: 500;
-  color: #333;
+  color: var(--text);
   margin-bottom: 0.5rem;
 }
 
@@ -74,21 +73,21 @@
   width: 100%;
   padding: 0.75rem 1rem;
   font-size: 1rem;
-  border: 2px solid #e0e0e0;
+  border: 2px solid var(--border);
   border-radius: 8px;
   transition: border-color 0.2s, box-shadow 0.2s;
-  background: #fff;
+  background: var(--card);
 }
 
 .formGroup input:focus,
 .formGroup select:focus {
   outline: none;
-  border-color: #4CAF50;
-  box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+  border-color: var(--link);
+  box-shadow: var(--shadow);
 }
 
 .formGroup input::placeholder {
-  color: #999;
+  color: var(--muted);
 }
 
 .resultRow {
@@ -96,7 +95,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--card-2);
 }
 
 .resultRow:last-child {
@@ -105,14 +104,14 @@
 
 .resultLabel {
   font-size: 0.95rem;
-  color: #666;
+  color: var(--muted);
   font-weight: 500;
 }
 
 .resultValue {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #1a1a2e;
+  color: var(--text);
 }
 
 .lotBreakdown {
@@ -121,22 +120,22 @@
   gap: 1rem;
   margin-top: 1rem;
   padding: 1rem;
-  background: #f8f9fa;
+  background: var(--card-2);
   border-radius: 8px;
 }
 
 .lotItem {
   text-align: center;
   padding: 0.75rem;
-  background: #fff;
+  background: var(--card);
   border-radius: 6px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--border);
 }
 
 .lotLabel {
   display: block;
   font-size: 0.85rem;
-  color: #666;
+  color: var(--muted);
   margin-bottom: 0.25rem;
 }
 
@@ -144,23 +143,23 @@
   display: block;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #4CAF50;
+  color: var(--link);
 }
 
 .riskAmount {
-  color: #ff9800 !important;
+  color: var(--warning) !important;
 }
 
 .profit {
-  color: #4CAF50 !important;
+  color: var(--link) !important;
 }
 
 .loss {
-  color: #f44336 !important;
+  color: var(--danger) !important;
 }
 
 .infoCard { 
-  color: #fff;
+  color: var(--text);
   border: none;
 }
 
@@ -168,14 +167,14 @@
   font-size: 1.1rem;
   font-weight: 600;
   margin-bottom: 1rem;
-  color: black;
+  color: var(--text);
 }
 
 .infoList {
   list-style: none;
   padding: 0;
   margin: 0;
-  color: black;
+  color: var(--text);
 }
 
 .infoList li {
@@ -190,7 +189,7 @@
   content: "✓";
   position: absolute;
   left: 0;
-  color: #4CAF50;
+  color: var(--link);
   font-weight: bold;
 }
 

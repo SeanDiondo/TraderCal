@@ -43,17 +43,17 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
   const monetaryStats = calculateJournalAnalytics(convertedTrades, (trade) => journalPnlInCurrency(trade, currency) ?? 0);
   const stats = { ...monetaryStats, totalTrades: filtered.length, wins: outcomesStats.wins, losses: outcomesStats.losses, breakeven: outcomesStats.breakeven, winRate: outcomesStats.winRate };
   const outcomes = [
-    { name: 'Winning', value: outcomesStats.wins, color: '#16a34a' },
-    { name: 'Losing', value: outcomesStats.losses, color: '#dc2626' },
-    { name: 'Breakeven', value: outcomesStats.breakeven, color: '#94a3b8' },
+    { name: 'Winning', value: outcomesStats.wins, color: 'var(--success)' },
+    { name: 'Losing', value: outcomesStats.losses, color: 'var(--danger)' },
+    { name: 'Breakeven', value: outcomesStats.breakeven, color: 'var(--muted)' },
   ].filter((item) => item.value > 0);
   const averages = [
-    ...(stats.averageWin === null ? [] : [{ name: 'Average win', value: stats.averageWin, color: '#16a34a' }]),
-    ...(stats.averageLoss === null ? [] : [{ name: 'Average loss', value: -stats.averageLoss, color: '#dc2626' }]),
+    ...(stats.averageWin === null ? [] : [{ name: 'Average win', value: stats.averageWin, color: 'var(--success)' }]),
+    ...(stats.averageLoss === null ? [] : [{ name: 'Average loss', value: -stats.averageLoss, color: 'var(--danger)' }]),
   ];
   const profitLoss = [
-    { name: 'Gross wins', value: stats.grossProfit, color: '#16a34a' },
-    { name: 'Gross losses', value: -stats.grossLoss, color: '#dc2626' },
+    { name: 'Gross wins', value: stats.grossProfit, color: 'var(--success)' },
+    { name: 'Gross losses', value: -stats.grossLoss, color: 'var(--danger)' },
   ].filter((item) => item.value !== 0);
   const amountAxis = (value: number) => currency === 'USD' ? `$${value}` : `₱${value}`;
   const metricSelection = (card: string, graph: SelectedGraph) => () => {
@@ -67,14 +67,13 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
   return (
     <section className={styles.analyticsSection} aria-label="Trading performance analytics">
       <div className={styles.analyticsHeader}>
-        <div><h2 className={styles.monthsTitle}>Performance Analytics</h2><p className={styles.analyticsHint}>Recorded journal P&amp;L in USD. Open/closed status, trading costs, and account equity are not stored, so results use the entered P&amp;L values.</p></div>
+        <div><h2 className={styles.monthsTitle}>Performance Analytics</h2><p className={styles.analyticsHint}>Select a metric to explore your realized results.</p></div>
         <div className={styles.filters}>
           <label>Date range<select value={range} onChange={(event) => setRange(event.target.value as Range)}>
             <option value="today">Today</option><option value="7">Last 7 Days</option><option value="30">Last 30 Days</option><option value="90">Last 90 Days</option><option value="all">All Time</option><option value="custom">Custom</option>
           </select></label>
           <label>Pair<select value={pair} onChange={(event) => setPair(event.target.value)}><option value="">All pairs</option>{pairs.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label>Currency<span className={styles.currencyToggle} role="group" aria-label="P&amp;L display currency"><button type="button" aria-pressed={currency === 'USD'} className={currency === 'USD' ? styles.currencyActive : ''} onClick={() => onCurrencyChange('USD')}>USD</button><button type="button" aria-pressed={currency === 'PHP'} className={currency === 'PHP' ? styles.currencyActive : ''} onClick={() => onCurrencyChange('PHP')}>PHP</button></span></label>
-          <label>Direction<select value="unavailable" disabled><option value="unavailable">Not recorded</option></select></label>
           {range === 'custom' && <>
             <label>From<input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
             <label>To<input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
@@ -90,33 +89,33 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
           <Metric label="Journal Entries" value={String(stats.totalTrades)} detail="Select to inspect outcomes" selected={selectedCard === 'trades'} onClick={metricSelection('trades', 'outcomes')} />
           <Metric label="Average Win" value={stats.averageWin === null ? '—' : money(stats.averageWin)} tone="positive" selected={selectedCard === 'averageWin'} onClick={metricSelection('averageWin', 'averages')} />
           <Metric label="Average Loss" value={stats.averageLoss === null ? '—' : money(-stats.averageLoss)} tone="negative" selected={selectedCard === 'averageLoss'} onClick={metricSelection('averageLoss', 'averages')} />
-          <Metric label="Maximum Drawdown" value={maxDrawdownText} tone="negative" detail={`From ${currency} P&amp;L peak`} selected={selectedCard === 'drawdown'} onClick={metricSelection('drawdown', 'drawdown')} />
+          <Metric label="Maximum Drawdown" value={maxDrawdownText} tone="negative" detail={`From ${currency} P&L peak`} selected={selectedCard === 'drawdown'} onClick={metricSelection('drawdown', 'drawdown')} />
           <Metric label="Avg Risk-to-Reward" value="—" detail="Per-trade risk is not stored" disabled />
           <Metric label="Performance by Pair" value={String(stats.byPair.length)} detail="Select to compare pairs" selected={selectedCard === 'pair'} onClick={metricSelection('pair', 'pair')} />
         </div>
         {currency === 'PHP' && convertedTrades.length < filtered.length && <p className={styles.analyticsHint}>Entries without a valid stored USD/PHP rate are excluded from PHP analytics.</p>}
         {filtered.length === 0 ? <div className={styles.chartEmpty}>No journal entries match these filters.</div> : selectedGraph !== 'outcomes' && convertedTrades.length === 0 ? <div className={styles.chartEmpty}>Monetary analytics are unavailable because these entries have no valid stored conversion rates.</div> : (
           <div key={`${selectedGraph}-${currency}`} className={`${styles.analyticsGrid} ${styles.chartTransition}`}>
-            {selectedGraph === 'equity' && <ChartPanel title="Cumulative Recorded P&amp;L" note={`Starts at ${currency} 0; no account starting balance or trade status is stored.`}>
-              <ResponsiveContainer width="100%" height="100%"><LineChart data={stats.equityCurve}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} labelFormatter={(value) => `Date: ${value}`} /><Line type="monotone" dataKey="equity" name="Cumulative P&amp;L" stroke="#2563eb" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer>
+            {selectedGraph === 'equity' && <ChartPanel title="Cumulative Recorded P&amp;L" note={`Cumulative P&L starts at ${currency} 0.`}>
+              <ResponsiveContainer width="100%" height="100%"><LineChart data={stats.equityCurve}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} labelFormatter={(value) => `Date: ${value}`} /><Line type="monotone" dataKey="equity" name="Cumulative P&amp;L" stroke="var(--link)" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer>
             </ChartPanel>}
             {selectedGraph === 'monthly' && <ChartPanel title="Monthly Recorded P&amp;L">
-              <ResponsiveContainer width="100%" height="100%"><BarChart data={stats.monthly}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="month" tickFormatter={monthLabel} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} labelFormatter={(value) => monthLabel(String(value))} /><Bar dataKey="pnl" name="Net P&amp;L">{stats.monthly.map((item) => <Cell key={item.month} fill={item.pnl > 0 ? '#16a34a' : item.pnl < 0 ? '#dc2626' : '#94a3b8'} />)}</Bar></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height="100%"><BarChart data={stats.monthly}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="month" tickFormatter={monthLabel} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} labelFormatter={(value) => monthLabel(String(value))} /><Bar dataKey="pnl" name="Net P&amp;L">{stats.monthly.map((item) => <Cell key={item.month} fill={item.pnl > 0 ? 'var(--success)' : item.pnl < 0 ? 'var(--danger)' : 'var(--muted)'} />)}</Bar></BarChart></ResponsiveContainer>
             </ChartPanel>}
             {selectedGraph === 'outcomes' && <ChartPanel title="Win / Loss / Breakeven" note={`${stats.totalTrades} recorded entries`}>
               {outcomes.length ? <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={outcomes} dataKey="value" nameKey="name" outerRadius="72%" label={({ name, value }) => `${name}: ${value}`}>{outcomes.map((item) => <Cell key={item.name} fill={item.color} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer> : <div className={styles.chartEmpty}>No outcomes to chart.</div>}
             </ChartPanel>}
-            {selectedGraph === 'gross' && <ChartPanel title="Gross Winning vs. Losing P&amp;L" note="Used by Profit Factor: gross wins divided by absolute gross losses.">
+            {selectedGraph === 'gross' && <ChartPanel title="Gross Winning vs. Losing P&amp;L" note="Profit factor divides gross wins by absolute gross losses.">
               {profitLoss.length ? <ResponsiveContainer width="100%" height="100%"><BarChart data={profitLoss}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} /><Bar dataKey="value" name="Gross P&amp;L">{profitLoss.map((item) => <Cell key={item.name} fill={item.color} />)}</Bar></BarChart></ResponsiveContainer> : <div className={styles.chartEmpty}>No winning or losing entries in this range.</div>}
             </ChartPanel>}
             {selectedGraph === 'averages' && <ChartPanel title="Average Win vs. Average Loss" note="Risk-to-reward needs per-trade risk data.">
               {averages.length ? <ResponsiveContainer width="100%" height="100%"><BarChart data={averages}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis tickFormatter={(value: number) => amountAxis(Math.abs(value))} /><Tooltip formatter={(value) => money(Math.abs(Number(value)))} /><Bar dataKey="value" name="Average P&amp;L">{averages.map((item) => <Cell key={item.name} fill={item.color} />)}</Bar></BarChart></ResponsiveContainer> : <div className={styles.chartEmpty}>No winning or losing entries in this range.</div>}
             </ChartPanel>}
-            {selectedGraph === 'drawdown' && <ChartPanel title="Drawdown from P&amp;L Peak" note={`Absolute ${currency} drawdown; percentage requires account equity.`}>
-              <ResponsiveContainer width="100%" height="100%"><AreaChart data={stats.drawdowns}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} /><Area type="monotone" dataKey="drawdown" name="Drawdown" stroke="#dc2626" fill="#fecaca" /></AreaChart></ResponsiveContainer>
+            {selectedGraph === 'drawdown' && <ChartPanel title="Drawdown from P&amp;L Peak" note={`Drawdown is shown in ${currency}.`}>
+              <ResponsiveContainer width="100%" height="100%"><AreaChart data={stats.drawdowns}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} /><Area type="monotone" dataKey="drawdown" name="Drawdown" stroke="var(--danger)" fill="var(--blush)" /></AreaChart></ResponsiveContainer>
             </ChartPanel>}
             {selectedGraph === 'pair' && <ChartPanel title="Performance by Pair">
-              <ResponsiveContainer width="100%" height="100%"><BarChart data={stats.byPair} layout="vertical"><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" tickFormatter={amountAxis} /><YAxis type="category" dataKey="pair" width={85} /><Tooltip formatter={(value) => money(Number(value))} /><Bar dataKey="pnl" name="Net P&amp;L">{stats.byPair.map((item) => <Cell key={item.pair} fill={item.pnl >= 0 ? '#16a34a' : '#dc2626'} />)}</Bar></BarChart></ResponsiveContainer>
+              <ResponsiveContainer width="100%" height="100%"><BarChart data={stats.byPair} layout="vertical"><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" tickFormatter={amountAxis} /><YAxis type="category" dataKey="pair" width={85} /><Tooltip formatter={(value) => money(Number(value))} /><Bar dataKey="pnl" name="Net P&amp;L">{stats.byPair.map((item) => <Cell key={item.pair} fill={item.pnl >= 0 ? 'var(--success)' : 'var(--danger)'} />)}</Bar></BarChart></ResponsiveContainer>
             </ChartPanel>}
           </div>
         )}
