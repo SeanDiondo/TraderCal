@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type RequestHandler } from 'express';
+import { GET as cryo } from './api/cryogenesis';
 import cors from 'cors';
 import bodyParser from 'body-parser';
 import { POST as register } from './api/auth/register';
@@ -54,6 +55,9 @@ function bridge(handler: (request: Request) => Promise<Response>): RequestHandle
 app.post('/api/auth/register', bridge(register));
 app.post('/api/auth/login', bridge(login));
 app.post('/api/contact', bridge(contact));
+app.get('/api/cryogenesis',bridge(cryo));
+app.post('/api/cryogenesis',bridge(cryo));
+app.post('/api/cryo-engine',bridge(cryo));
 app.get('/api/news', bridge(news));
 app.get('/api/cron/calendar', bridge(calendarCron));
 app.get('/api/journal', bridge(listJournal));

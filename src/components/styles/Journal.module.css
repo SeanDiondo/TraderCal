@@ -62,11 +62,33 @@
   color: #22c55e;
 }
 
+.journalActions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+
+.exportButton {
+  background: white;
+  border: 1px solid #16a34a;
+  color: #166534;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.75rem 1.25rem;
+  cursor: pointer;
+}
+
+.exportButton:hover:enabled { background: #f0fdf4; }
+.exportButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .addButton {
   display: block;
   width: 100%;
   max-width: 200px;
-  margin: 0 auto 2rem;
+  margin: 0;
   padding: 0.75rem 1.5rem;
   background: linear-gradient(135deg, #22c55e, #16a34a);
   color: white;
@@ -100,14 +122,25 @@
 }
 
 .formRow {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
 }
 
+.priceField {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  min-width: 0;
+}
+
+.priceField small { font-weight: 400; color: #64748b; }
+
 .formInput {
-  flex: 1;
-  min-width: 100px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   padding: 0.6rem;
   border: 1px solid #d1d5db;
   border-radius: 4px;
@@ -121,6 +154,8 @@
 }
 
 .submitButton {
+  grid-column: -2 / -1;
+  justify-self: end;
   padding: 0.6rem 1.5rem;
   background: linear-gradient(135deg, #22c55e, #16a34a);
   color: white;
@@ -687,11 +722,11 @@
   }
 
   .formRow {
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .formInput {
-    min-width: 100%;
+  .submitButton {
+    justify-self: stretch;
   }
 
   .tradesGrid {

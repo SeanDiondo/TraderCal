@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useLocation } from 'react-router-dom';
+import React, { useState } from "react";
 import styles from "./styles/CalculatorMock.module.css";
 
 interface CalculatorState {
@@ -12,27 +13,19 @@ interface CalculatorState {
 }
 
 const LeverageCalculator: React.FC = () => {
+  const preset = useLocation().state;
   const [values, setValues] = useState<CalculatorState>({
     stoplossLimit: 0,
     capital: 0,
     riskPercent: 0,
-    position: '',
-    entryPrice: 0,
-    targetPrice: 0,
-    cutlossPrice: 0,
+    position: preset?.direction ?? '',
+    entryPrice: preset?.entry ?? 0,
+    targetPrice: preset?.target ?? 0,
+    cutlossPrice: preset?.stop ?? 0,
   });
 
-  const [results, setResults] = useState({
-    leverage: 0,
-    riskPercentage: 0,
-    rewardPercentage: 0,
-    positionSize: 0,
-    contractSize: 0,
-  });
 
-  useEffect(() => {
-    calculateResults();
-  }, [values]);
+
 
   const calculateResults = () => {
     const { capital, stoplossLimit, riskPercent, entryPrice, targetPrice, cutlossPrice, position } = values;
@@ -58,8 +51,8 @@ const LeverageCalculator: React.FC = () => {
     const contractSize = entryPrice > 0 ? positionSize / entryPrice : 0;
 
     // Calculate risk percentage based on position
-    let riskPercentage = 0;
-    let rewardPercentage = 0;
+    let riskPercentage: number;
+    let rewardPercentage: number;
 
     if (position === 'long') {
       // For long: risk if price goes down to cutloss
@@ -79,14 +72,15 @@ const LeverageCalculator: React.FC = () => {
       rewardPercentage = entryPrice > 0 ? (priceDiffReward / entryPrice) * 100 * leverage : 0;
     }
 
-    setResults({
+    return {
       leverage: leverage,
       riskPercentage: riskPercentage,
       rewardPercentage: rewardPercentage,
       positionSize: positionSize,
       contractSize: contractSize,
-    });
+    };
   };
+  const results = calculateResults();
 
   const handleChange = (field: keyof CalculatorState, value: string | number | 'long' | 'short') => {
     setValues(prev => ({

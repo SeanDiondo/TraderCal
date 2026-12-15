@@ -37,6 +37,11 @@ const Navbar: React.FC = () => {
   };
 
   const handleLogout = () => {
+    if ('serviceWorker' in navigator) {
+      void navigator.serviceWorker.getRegistration('/cryogenesis')
+        .then(worker=>worker?.pushManager.getSubscription())
+        .then(sub=>sub?.unsubscribe()).catch(()=>undefined);
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setIsLoggedIn(false);
@@ -91,6 +96,7 @@ const Navbar: React.FC = () => {
             </div>
           </div>
           <Link to="/news" onClick={closeMenus}>News</Link>
+          {isLoggedIn && <Link to="/cryogenesis" onClick={closeMenus}>Cryogenesis</Link>}
           {isLoggedIn && <Link to="/journal" onClick={closeMenus}>Journal</Link>}
           <Link to="/contact" onClick={closeMenus}>Feedback</Link>
           {isLoggedIn ? (

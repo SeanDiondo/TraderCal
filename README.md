@@ -1,5 +1,7 @@
 # TraderCal
 
+See the [Cryogenesis integration guide](CRYOGENESIS.md) for migration 0004, private access, Python signal delivery, notifications and research exports.
+
 TraderCal is a React and TypeScript trading toolkit with forex and leverage calculators, an economic calendar, and a sign-in protected trade journal.
 
 ## Requirements

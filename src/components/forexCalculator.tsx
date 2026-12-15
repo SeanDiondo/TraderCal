@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useLocation } from 'react-router-dom';
+import React, { useState } from "react";
 import styles from "./styles/CalculatorMock.module.css";
 
 interface ForexCalculatorState {
@@ -13,27 +14,25 @@ interface ForexCalculatorState {
 }
 
 const ForexCalculator: React.FC = () => {
+  const forexPairs = [
+    'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD',
+    'USD/CAD', 'NZD/USD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'
+  ];
+  const preset = useLocation().state;
+  const symbol = preset?.pair?.replace('/', '').replace('-', '');
+  const match = forexPairs.find(p=>p.replace('/','')===symbol);
   const [values, setValues] = useState<ForexCalculatorState>({
     accountBalance: 0,
     riskPercentage: 0,
-    stopLossPips: 0,
-    currencyPair: 'EUR/USD',
-    entryPrice: 0,
+    stopLossPips: match && preset.entry && preset.stop
+      ? Math.abs(preset.entry - preset.stop) / (match.includes('JPY') ? 0.01 : 0.0001) : 0,
+    currencyPair: match ?? 'EUR/USD',
+    entryPrice: match ? preset.entry ?? 0 : 0,
     exitPrice: 0,
     instrumentType: 'forex',
     commodityType: 'gold',
   });
 
-  const [results, setResults] = useState({
-    lotSize: 0,
-    standardLots: 0,
-    miniLots: 0,
-    microLots: 0,
-    riskAmount: 0,
-    pipValue: 0,
-    pipsGainedLost: 0,
-    profitLoss: 0,
-  });
 
   // Pip values for different instruments
   const getPipValue = (pair: string): number => {
@@ -71,9 +70,7 @@ const ForexCalculator: React.FC = () => {
     return 100000; // Standard lot size for forex
   };
 
-  useEffect(() => {
-    calculateResults();
-  }, [values]);
+
 
   const calculateResults = () => {
     const { accountBalance, riskPercentage, stopLossPips, currencyPair, entryPrice, exitPrice, instrumentType, commodityType } = values;
@@ -120,7 +117,7 @@ const ForexCalculator: React.FC = () => {
     // Calculate profit/loss
     const profitLoss = pipsGainedLost * pipValue * contractSize * lotSize;
 
-    setResults({
+    return {
       lotSize,
       standardLots,
       miniLots,
@@ -129,13 +126,14 @@ const ForexCalculator: React.FC = () => {
       pipValue,
       pipsGainedLost,
       profitLoss,
-    });
+    };
   };
+  const results = calculateResults();
 
   const handleChange = (field: keyof ForexCalculatorState, value: string | number) => {
     setValues(prev => ({
       ...prev,
-      [field]: typeof value === 'number' ? value : (value === '' ? 0 : parseFloat(value as string) || 0)
+      [field]: ['currencyPair','instrumentType','commodityType'].includes(field) || typeof value === 'number' ? value : (value === '' ? 0 : parseFloat(value as string) || 0)
     }));
   };
 
@@ -147,10 +145,7 @@ const ForexCalculator: React.FC = () => {
     return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const forexPairs = [
-    'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 
-    'USD/CAD', 'NZD/USD', 'EUR/GBP', 'EUR/JPY', 'GBP/JPY'
-  ];
+
 
   const commodityPairs = {
     gold: ['XAU/USD', 'GOLD'],
@@ -162,6 +157,7 @@ const ForexCalculator: React.FC = () => {
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #ffffff 0%, #dcfce7 25%, #f3f4f6 50%, #fee2e2 75%, #f9fafb 100%)', padding: '20px 0' }}>
       <div className="container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {symbol && !match && <p role="status">Pair unsupported. Select an instrument manually.</p>}
         <h1 style={{ fontSize: '1.8rem', fontWeight: '700', color: '#1a1a2e', marginBottom: '0.5rem', textAlign: 'center' }}>
           Forex & Commodities Calculator
         </h1>
@@ -250,7 +246,7 @@ const ForexCalculator: React.FC = () => {
                   <select
                     className={styles.valueGreen}
                     value={values.commodityType}
-                    onChange={(e) => handleChange('commodityType', e.target.value as any)}
+                    onChange={(e) => handleChange('commodityType', e.target.value)}
                   >
                     <option value="gold">Gold (XAU/USD)</option>
                     <option value="silver">Silver (XAG/USD)</option>

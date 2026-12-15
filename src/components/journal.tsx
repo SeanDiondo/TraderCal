@@ -1,16 +1,28 @@
 import React, { useState, useEffect } from "react";
 import styles from "./styles/Journal.module.css";
 import { journalPnlInCurrency } from '../utils/journalAnalytics';
-import type { JournalCurrency, JournalTrade } from '../utils/journalAnalytics';
+import type { JournalCurrency } from '../utils/journalAnalytics';
 import JournalAnalytics from './journalAnalytics';
 
-type Trade = JournalTrade;
+import { Link } from 'react-router-dom';
+import { downloadJournal, type JournalEntry as Trade } from '../utils/journalCsv';
+
+const priceFields = [
+  ['entryPrice', 'Entry Price'],
+  ['takeProfit', 'Take Profit'],
+  ['stopLoss', 'Stop Loss'],
+] as const;
+const emptyPrices = { entryPrice: '', takeProfit: '', stopLoss: '' };
 
 interface JournalResponse {
   success: boolean;
   message?: string;
   data: Array<{
     id: number;
+    signalId?: string | null;
+    entryPrice: string | null;
+    takeProfit: string | null;
+    stopLoss: string | null;
     date: string;
     pair: string;
     pnlUsd: string;
@@ -33,6 +45,7 @@ const Journal: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
+    ...emptyPrices,
     date: '',
     pair: '',
     pnlUsd: '',
@@ -66,7 +79,10 @@ const Journal: React.FC = () => {
         const data: JournalResponse = await response.json();
         if (data.success) {
           const formattedTrades = data.data.map((trade) => ({
-            id: trade.id.toString(),
+            id: trade.id.toString(), signalId:trade.signalId,
+            entryPrice: trade.entryPrice,
+            takeProfit: trade.takeProfit,
+            stopLoss: trade.stopLoss,
             date: trade.date,
             pair: trade.pair,
             pnlUsd: parseFloat(trade.pnlUsd),
@@ -106,10 +122,7 @@ const Journal: React.FC = () => {
     fetchExchangeRate();
   }, []);
 
-  // Save trades to localStorage whenever they change (for backup)
-  useEffect(() => {
-    localStorage.setItem('tradingJournal', JSON.stringify(trades));
-  }, [trades]);
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,83 +134,44 @@ const Journal: React.FC = () => {
         ? Number(formData.usdToPhp) || usdToPhpRate
         : usdToPhpRate;
       
-      if (editingId) {
-        // Update existing trade via API
-        const response = await fetch(`/api/journal/${editingId}`, {
-          method: 'PUT',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            date: formData.date,
-            pair: formData.pair,
-            pnlUsd: parseFloat(formData.pnlUsd),
-            usdToPhp: conversionRate,
-          }),
-        });
-        if (response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          setSaveError(data.message || 'Could not update the trade. Please try again.');
-          return;
-        }
-        setTrades(trades.map(trade =>
-          trade.id === editingId
-            ? {
-                ...trade,
-                date: formData.date,
-                pair: formData.pair.toUpperCase(),
-                pnlUsd: parseFloat(formData.pnlUsd),
-                usdToPhp: conversionRate
-              }
-            : trade
-        ));
-        setEditingId(null);
-      } else {
-        // Add new trade via API
-        const response = await fetch('/api/journal', {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            date: formData.date,
-            pair: formData.pair,
-            pnlUsd: parseFloat(formData.pnlUsd),
-            usdToPhp: conversionRate,
-          }),
-        });
-        if (response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          setSaveError(data.message || 'Could not add the trade. Please try again.');
-          return;
-        }
-        const newTrade: Trade = {
-          id: data.data.id.toString(),
-          date: formData.date,
-          pair: formData.pair.toUpperCase(),
-          pnlUsd: parseFloat(formData.pnlUsd),
-          usdToPhp: conversionRate
-        };
-        setTrades([newTrade, ...trades]);
-        setCurrentPage(1);
-      }
-
-      setFormData({
-        date: '',
-        pair: '',
-        pnlUsd: '',
-        usdToPhp: usdToPhpRate.toString()
+      const entry = {
+        date: formData.date,
+        pair: formData.pair.trim().toUpperCase(),
+        pnlUsd: Number(formData.pnlUsd),
+        usdToPhp: conversionRate,
+        entryPrice: formData.entryPrice || null,
+        takeProfit: formData.takeProfit || null,
+        stopLoss: formData.stopLoss || null,
+      };
+      const response = await fetch(editingId ? `/api/journal/${editingId}` : '/api/journal', {
+        method: editingId ? 'PUT' : 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(entry),
       });
+      if (response.status === 401) {
+        window.location.assign('/login');
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setSaveError(data.message || 'Could not save the trade. Please try again.');
+        return;
+      }
+      const saved = {
+        ...entry,
+        id: String(data.data.id),
+        pnlUsd: Number(data.data.pnlUsd),
+        usdToPhp: Number(data.data.usdToPhp),
+      };
+      setTrades(previous => editingId
+        ? previous.map(trade => trade.id === editingId ? saved : trade)
+        : [saved, ...previous]);
+      if (selectedMonth !== 'all') selectMonth(entry.date.slice(0, 7));
+      else setCurrentPage(1);
+      setEditingId(null);
       setShowForm(false);
     } catch (error) {
       console.error('Error saving trade:', error);
@@ -206,8 +180,15 @@ const Journal: React.FC = () => {
   };
 
   const addTrade = () => {
+    setSaveError(null);
+    if (showForm) {
+      setEditingId(null);
+      setShowForm(false);
+      return;
+    }
     setEditingId(null);
     setFormData({
+      ...emptyPrices,
       date: formatDateInput(new Date()),
       pair: '',
       pnlUsd: '',
@@ -243,7 +224,11 @@ const Journal: React.FC = () => {
   };
 
   const editTrade = (trade: Trade) => {
+    setSaveError(null);
     setFormData({
+      entryPrice: trade.entryPrice ?? '',
+      takeProfit: trade.takeProfit ?? '',
+      stopLoss: trade.stopLoss ?? '',
       date: trade.date,
       pair: trade.pair,
       pnlUsd: trade.pnlUsd.toString(),
@@ -351,7 +336,7 @@ const Journal: React.FC = () => {
     <div className={styles.journal}>
       <div className="container">
         <h1 className={styles.title}>Trading Journal</h1>
-        <p className={styles.subtitle}>Track your trades and performance</p>
+        <p className={styles.subtitle}>Realized performance · <Link to="/cryogenesis">Open Cryogenesis trades</Link></p>
 
         {/* Stats Bar */}
         <div className={`${styles.statsBar} ${styles.legacyStatsBar}`}>
@@ -424,7 +409,7 @@ const Journal: React.FC = () => {
               >
                 <div className={styles.monthCardHeader}>
                   <h3 className={styles.monthCardTitle}>
-                    {new Date(month + '-01').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}
+                    {parseTradeDate(month + '-01').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}
                   </h3>
                   <span className={`${styles.monthCardBadge} ${count === 0 ? styles.emptyBadge : ''}`}>
                     {count > 0 ? `${count} trades` : 'Empty'}
@@ -459,13 +444,17 @@ const Journal: React.FC = () => {
           </div>
         </div>
 
-        {/* Add Trade Button */}
-        <button 
-          className={styles.addButton}
-          onClick={addTrade}
-        >
-          {showForm ? 'Cancel' : '+ Add Trade'}
-        </button>
+        <div className={styles.journalActions}>
+          <button type="button" className={styles.addButton} onClick={addTrade}>
+            {showForm ? 'Cancel' : '+ Add Trade'}
+          </button>
+          <button type="button" className={styles.exportButton}
+            disabled={!filteredTrades.length || loadingTrades || !!loadError}
+            onClick={() => downloadJournal(filteredTrades, selectedMonth)}>
+            Export CSV · {selectedMonth === 'all' ? 'All Time' :
+              parseTradeDate(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+          </button>
+        </div>
 
         {/* Trade Form */}
         {showForm && (
@@ -496,6 +485,15 @@ const Journal: React.FC = () => {
                 required
                 className={styles.formInput}
               />
+              {priceFields.map(([field, label]) => (
+                <label key={field} className={styles.priceField}>
+                  <span>{label} <small>(optional)</small></span>
+                  <input type="number" step="any" min="0" inputMode="decimal"
+                    name={field} value={formData[field]} className={styles.formInput}
+                    onChange={e => setFormData({ ...formData, [field]: e.target.value })}
+                  />
+                </label>
+              ))}
               <button type="submit" className={styles.submitButton}>
                 {editingId ? 'Update' : 'Add'}
               </button>
@@ -529,8 +527,14 @@ const Journal: React.FC = () => {
                     <span className={styles.tradeDetailLabel}>USD/PHP:</span>
                     <span className={styles.tradeDetailValue}>{trade.usdToPhp.toFixed(4)}</span>
                   </div>
+                  {priceFields.map(([field, label]) => trade[field] && (
+                    <div key={field} className={styles.tradeDetail}>
+                      <span className={styles.tradeDetailLabel}>{label}</span>
+                      <span className={styles.tradeDetailValue}>{trade[field]}</span>
+                    </div>
+                  ))}
                 </div>
-                <div className={styles.tradeCardActions}>
+                {trade.signalId ? <Link to={'/cryogenesis#'+trade.signalId}>View Cryogenesis trade</Link> : <div className={styles.tradeCardActions}>
                   <button 
                     className={styles.editButton}
                     onClick={() => editTrade(trade)}
@@ -543,7 +547,7 @@ const Journal: React.FC = () => {
                   >
                     Delete
                   </button>
-                </div>
+                </div>}
               </div>
             ))
           )}
