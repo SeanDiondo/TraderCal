@@ -1,3 +1,4 @@
+import Cryogenesis from "./components/cryogenesis";
 import React from "react";
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/navbar";
@@ -30,6 +31,7 @@ const App: React.FC = () => {
           <Route path="/news" element={<News />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/cryogenesis" element={<ProtectedRoute><Cryogenesis /></ProtectedRoute>} />
           <Route path="/journal" element={<ProtectedRoute><Journal /></ProtectedRoute>} />
           <Route path="/contact" element={<Contact />} />
         </Routes>

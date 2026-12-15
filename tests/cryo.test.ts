@@ -1,0 +1,164 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import type { PoolClient } from 'pg';
+import type * as webpush from 'web-push';
+import { handle } from '../src/server/cryo.ts';
+import { calculate, signalSchema, type Signal } from '../src/server/cryoModel.ts';
+import { deliver } from '../src/server/cryoNotify.ts';
+import { createAuthToken } from '../src/server/auth.ts';
+
+const event: Signal = {
+  signal: 's1',
+  pair: 'BTCUSD',
+  direction: 'long',
+  timeframe: '1h',
+  stage: 'developing',
+  closes: 3,
+  at: '2025-04-01T18:00:00Z',
+};
+const trade = {
+  entry: 100,
+  initialStop: 95,
+  currentStop: 100,
+  target: 110,
+  size: 3,
+  margin: 50,
+  leverage: 6,
+  fees: 1,
+  enteredAt: '2025-04-01T19:00:00Z',
+  status: 'Closed' as const,
+  exit: 110,
+  usdToPhp: 55,
+  notes: 'private',
+  screenshots: [],
+};
+
+test('direction, fees, reward/risk and invalid stops', () => {
+  assert.deepEqual(calculate(trade, 'long'), { rr: 2, pnl: '29.00' });
+  assert.deepEqual(calculate({ ...trade, initialStop: 105, target: 90 }, 'short'), { rr: 2, pnl: '-31.00' });
+  assert.equal(calculate(trade, 'short'), null);
+  assert.equal(signalSchema.safeParse({ ...event, closes: 2 }).success, false);
+  assert.equal(
+    signalSchema.safeParse({ ...event, stage: 'stopper', wick: { low: 1, high: 2 }, fib: { '-1.5': 3 } })
+      .success,
+    false,
+  );
+});
+
+test('migration, private feed, replay, immutable features, ownership and exports', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const migrate = (tag: string) => db.exec(readFileSync('src/db/migrations/' + tag + '.sql', 'utf8'));
+  for (const tag of [
+    '0000_unknown_catseye',
+    '0001_hard_morg',
+    '0002_tricky_rhodey',
+    '0003_economic_calendar',
+  ])
+    await migrate(tag);
+  await db.exec(`INSERT INTO users(email,password) VALUES ('a','x'),('b','x'),('c','x');
+    INSERT INTO journal(user_id,date,pair,pnl_usd,usd_to_php) VALUES(1,'2024-01-01','legacy',12,50)`);
+  const old = await db.query('select id,pnl_usd,user_id from journal');
+  await migrate('0004_cryogenesis');
+  assert.deepEqual((await db.query('select id,pnl_usd,user_id from journal')).rows, old.rows);
+  process.env.JWT_SECRET = 'j'.repeat(40);
+  process.env.CRYO_USER_IDS = '1,2';
+  const key = (process.env.CRYO_ENGINE_SECRET = 'e'.repeat(40));
+  const token = (userId: number) => createAuthToken({ userId, email: 'abc'[userId - 1] });
+  const connect = async () =>
+    ({
+      release() {},
+      async query(sql: string, args?: unknown[]) {
+        const result = await db.query(sql, args);
+        return { ...result, rowCount: result.rows.length };
+      },
+    }) as unknown as PoolClient;
+  let sends = 0;
+  const call = (auth: string, body?: unknown, path = 'cryogenesis') =>
+    handle(
+      new Request('https://test/api/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { authorization: 'Bearer ' + auth, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      connect,
+      async () => {
+        sends++;
+        return ['telegram.sent'];
+      },
+    );
+  assert.equal((await call('')).status, 401);
+  assert.equal((await call(token(3))).status, 403);
+  assert.equal((await call(token(1), event, 'cryo-engine')).status, 401);
+  assert.equal((await call(key, event, 'cryo-engine')).status, 200);
+  assert.equal((await (await call(key, event, 'cryo-engine')).json()).duplicate, true);
+  assert.equal(sends, 2);
+  const confirmed = {
+    ...event,
+    stage: 'confirmed',
+    at: '2025-04-01T19:00:00Z',
+    closes: 4,
+    fib: { '-1.5': 110 },
+  };
+  const stopper = {
+    ...confirmed,
+    stage: 'stopper',
+    at: '2025-04-01T20:00:00Z',
+    wick: { low: 109, high: 111 },
+  };
+  assert.equal((await call(key, stopper, 'cryo-engine')).status, 409);
+  for (const stage of [confirmed, stopper, { ...stopper, stage: 'invalidated' }]) {
+    assert.equal((await call(key, stage, 'cryo-engine')).status, 200);
+  }
+  assert.equal(sends, 8);
+  assert.equal((await call(token(2), { action: 'decide', decision: 'Watching', signal: 's1' })).status, 200);
+  assert.equal((await call(token(1), { action: 'decide', decision: 'Skipped', signal: 's1' })).status, 200);
+  assert.equal((await (await call(token(2))).json()).rows[0].decision, 'Watching');
+  assert.equal((await call(key, { ...event, pair: 'EURUSD' }, 'cryo-engine')).status, 409);
+  await assert.rejects(db.exec('DELETE FROM cryo_events'), /append-only/);
+  const command = { action: 'trade', signal: event.signal, trade };
+  assert.equal(
+    (await call(token(1), { ...command, trade: { ...trade, exit: undefined, status: 'Open' } })).status,
+    200,
+  );
+  assert.equal((await db.query('select id from journal where pnl_usd is not null')).rows.length, 1);
+  for (let i = 0; i < 2; i++) assert.equal((await call(token(1), command)).status, 200);
+  assert.equal((await db.query('select id from journal')).rows.length, 2);
+  assert.equal((await (await call(token(1))).json()).rows[0].pnl_usd, '29.00');
+  assert.equal((await (await call(token(2))).json()).rows[0].trade, null);
+  for (const f of ['csv', 'jsonl']) {
+    const path = 'cryogenesis?export=' + f;
+    assert.match(await (await call(token(1), undefined, path)).text(), /private/);
+    assert.doesNotMatch(await (await call(token(2), undefined, path)).text(), /private/);
+  }
+  await db.exec("update cryo_limits set hits=100 where actor='1'");
+  assert.equal((await call(token(1))).status, 429);
+});
+
+test('Telegram and browser transport success and rejection, no live messages', async (t) => {
+  process.env.CRYO_TELEGRAM_CHAT_1 = '1';
+  process.env.CRYO_TELEGRAM_TOKEN = 'test';
+  process.env.VAPID_PUBLIC_KEY = 'test';
+  process.env.VAPID_PRIVATE_KEY = 'test';
+  process.env.VAPID_SUBJECT = 'mailto:test@example.org';
+  const sub = { endpoint: 'https://fcm.googleapis.com/test', keys: { auth: 'x', p256dh: 'x' } };
+  const send = t.mock.fn(async () => ({}));
+  const post = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }));
+  for (const stage of ['developing', 'confirmed', 'stopper', 'invalidated'] as const)
+    assert.deepEqual(
+      await deliver({ ...event, stage }, 1, sub, send as unknown as typeof webpush.sendNotification),
+      ['telegram.sent', 'push.sent'],
+    );
+  assert.match(post.mock.calls[2].arguments[1].body, /breakeven/);
+  assert.equal(send.mock.callCount(), 4);
+  post.mock.mockImplementation(async () => Response.json({ ok: false }));
+  send.mock.mockImplementation(async () => {
+    throw Error();
+  });
+  assert.deepEqual(await deliver(event, 1, sub, send as unknown as typeof webpush.sendNotification), [
+    'telegram.failed',
+    'push.failed',
+  ]);
+});

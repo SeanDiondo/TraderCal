@@ -1,6 +1,6 @@
 import { db } from '../src/db/index.js';
 import { journal } from '../src/db/schema.js';
-import { eq } from 'drizzle-orm';
+import { eq, and, isNotNull } from 'drizzle-orm';
 import { verifyAuthHeader } from '../src/server/auth.js';
 
 export async function GET(req: Request) {
@@ -11,8 +11,11 @@ export async function GET(req: Request) {
   }
 
   try {
-    const entries = await db.select().from(journal).where(eq(journal.userId, user.userId)).orderBy(journal.createdAt);
-    return Response.json({ success: true, data: entries });
+    const entries = await db.select({
+      id:journal.id,date:journal.date,pair:journal.pair,pnlUsd:journal.pnlUsd,
+      usdToPhp:journal.usdToPhp,createdAt:journal.createdAt,userId:journal.userId,signalId:journal.signalId
+    }).from(journal).where(and(eq(journal.userId, user.userId),isNotNull(journal.pnlUsd))).orderBy(journal.createdAt);
+    return Response.json({ success: true, data: entries },{headers:{'Cache-Control':'private, no-store'}});
   } catch (error) {
     console.error('Error fetching journal entries:', error);
     return Response.json({ success: false, message: 'Error fetching journal entries' }, { status: 500 });

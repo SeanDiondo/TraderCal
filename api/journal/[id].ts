@@ -1,6 +1,6 @@
 import { db } from '../../src/db/index.js';
 import { journal } from '../../src/db/schema.js';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { verifyAuthHeader } from '../../src/server/auth.js';
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
@@ -31,7 +31,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
         pnlUsd: String(pnlUsd),
         usdToPhp: String(usdToPhp),
       })
-      .where(and(eq(journal.id, entryId), eq(journal.userId, user.userId)))
+      .where(and(isNull(journal.signalId),eq(journal.id, entryId), eq(journal.userId, user.userId)))
       .returning();
 
     if (!result.length) return Response.json({ success: false, message: 'Journal entry not found' }, { status: 404 });
@@ -58,7 +58,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
   try {
     const result = await db.delete(journal)
-      .where(and(eq(journal.id, entryId), eq(journal.userId, user.userId)))
+      .where(and(isNull(journal.signalId),eq(journal.id, entryId), eq(journal.userId, user.userId)))
       .returning({ id: journal.id });
     if (!result.length) return Response.json({ success: false, message: 'Journal entry not found' }, { status: 404 });
     return Response.json({ success: true, message: 'Journal entry deleted' });

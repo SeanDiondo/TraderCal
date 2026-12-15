@@ -221,7 +221,7 @@
   transform: translateY(-7px) rotate(-45deg);
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1180px) {
   .row {
     min-height: 64px;
   }

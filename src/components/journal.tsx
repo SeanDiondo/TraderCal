@@ -4,13 +4,15 @@ import { journalPnlInCurrency } from '../utils/journalAnalytics';
 import type { JournalCurrency, JournalTrade } from '../utils/journalAnalytics';
 import JournalAnalytics from './journalAnalytics';
 
-type Trade = JournalTrade;
+import { Link } from 'react-router-dom';
+type Trade = JournalTrade & {signalId?: string};
 
 interface JournalResponse {
   success: boolean;
   message?: string;
   data: Array<{
     id: number;
+    signalId?: string;
     date: string;
     pair: string;
     pnlUsd: string;
@@ -66,7 +68,7 @@ const Journal: React.FC = () => {
         const data: JournalResponse = await response.json();
         if (data.success) {
           const formattedTrades = data.data.map((trade) => ({
-            id: trade.id.toString(),
+            id: trade.id.toString(), signalId:trade.signalId,
             date: trade.date,
             pair: trade.pair,
             pnlUsd: parseFloat(trade.pnlUsd),
@@ -106,10 +108,7 @@ const Journal: React.FC = () => {
     fetchExchangeRate();
   }, []);
 
-  // Save trades to localStorage whenever they change (for backup)
-  useEffect(() => {
-    localStorage.setItem('tradingJournal', JSON.stringify(trades));
-  }, [trades]);
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -351,7 +350,7 @@ const Journal: React.FC = () => {
     <div className={styles.journal}>
       <div className="container">
         <h1 className={styles.title}>Trading Journal</h1>
-        <p className={styles.subtitle}>Track your trades and performance</p>
+        <p className={styles.subtitle}>Realized performance · <Link to="/cryogenesis">Open Cryogenesis trades</Link></p>
 
         {/* Stats Bar */}
         <div className={`${styles.statsBar} ${styles.legacyStatsBar}`}>
@@ -530,7 +529,7 @@ const Journal: React.FC = () => {
                     <span className={styles.tradeDetailValue}>{trade.usdToPhp.toFixed(4)}</span>
                   </div>
                 </div>
-                <div className={styles.tradeCardActions}>
+                {trade.signalId ? <Link to={'/cryogenesis#'+trade.signalId}>View Cryogenesis trade</Link> : <div className={styles.tradeCardActions}>
                   <button 
                     className={styles.editButton}
                     onClick={() => editTrade(trade)}
@@ -543,7 +542,7 @@ const Journal: React.FC = () => {
                   >
                     Delete
                   </button>
-                </div>
+                </div>}
               </div>
             ))
           )}

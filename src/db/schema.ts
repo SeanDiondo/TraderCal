@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, varchar, text, timestamp, numeric } from 'drizzle-orm/pg-core';
+import { pgTable, serial, integer, varchar, text, timestamp, numeric, jsonb, primaryKey, unique } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -21,9 +21,34 @@ export const journal = pgTable('journal', {
   userId: integer('user_id').references(() => users.id).notNull(),
   date: varchar('date', { length: 255 }).notNull(),
   pair: varchar('pair', { length: 255 }).notNull(),
-  pnlUsd: numeric('pnl_usd', { precision: 10, scale: 2 }).notNull(),
-  usdToPhp: numeric('usd_to_php', { precision: 10, scale: 4 }).notNull(),
+  pnlUsd: numeric('pnl_usd', { precision: 10, scale: 2 }),
+  usdToPhp: numeric('usd_to_php', { precision: 10, scale: 4 }),
+  signalId: text('signal_id'),
+  trade: jsonb('trade'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+}, t => [unique().on(t.userId, t.signalId)]);
+
+export const signals = pgTable('cryo_events', {
+  signal: text().notNull(), stage: text().notNull(), snapshot: jsonb().notNull(),
+  received: timestamp({withTimezone:true}).defaultNow().notNull(),
+}, t => [primaryKey({columns:[t.signal,t.stage]})]);
+
+export const decisions = pgTable('cryo_decisions', {
+  owner: integer().references(()=>users.id).notNull(), signal: text().notNull(),
+  decision: text().notNull(), updated: timestamp({withTimezone:true}).defaultNow().notNull(),
+}, t => [primaryKey({columns:[t.owner,t.signal]})]);
+
+export const subscriptions = pgTable('cryo_push', {
+  owner: integer().references(()=>users.id).primaryKey(), subscription: jsonb().notNull(),
+});
+
+export const limits = pgTable('cryo_limits', {
+  actor: text().primaryKey(), bucket: integer().notNull(), hits: integer().notNull(),
+});
+
+export const audit = pgTable('cryo_audit', {
+  id: serial().primaryKey(), actor: text().notNull(), action: text().notNull(), signal: text(),
+  at: timestamp({withTimezone:true}).defaultNow().notNull(),
 });
 
 export const economicEvents = pgTable('economic_events', {
