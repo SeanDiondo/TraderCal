@@ -1,6 +1,6 @@
 import { db } from '../src/db/index.js';
 import { journal } from '../src/db/schema.js';
-import { eq, and, isNotNull, sql } from 'drizzle-orm';
+import { eq, gt, and, isNotNull, sql } from 'drizzle-orm';
 import { journalPrices } from '../src/server/journalPrices.js';
 import { verifyRequest } from '../src/server/auth.js';
 
@@ -12,14 +12,20 @@ export async function GET(req: Request) {
   }
 
   try {
+    const after = new URL(req.url).searchParams.get('after') ?? '0';
+    if (!/^\d{1,10}$/.test(after) || Number(after) > 2147483647)
+      return Response.json({ success: false, message: 'Invalid journal cursor' }, { status: 400 });
+    const size = 250;
     const entries = await db.select({
       id:journal.id,date:journal.date,pair:journal.pair,pnlUsd:journal.pnlUsd,
       usdToPhp:journal.usdToPhp,signalId:journal.signalId,
       entryPrice: sql<string | null>`${journal.trade}->>'entry'`,
       takeProfit: sql<string | null>`${journal.trade}->>'target'`,
       stopLoss: sql<string | null>`${journal.trade}->>'initialStop'`,
-    }).from(journal).where(and(eq(journal.userId, user.userId),isNotNull(journal.pnlUsd))).orderBy(journal.createdAt);
-    return Response.json({ success: true, data: entries },{headers:{'Cache-Control':'private, no-store'}});
+    }).from(journal).where(and(eq(journal.userId, user.userId),isNotNull(journal.pnlUsd),
+      gt(journal.id, Number(after)))).orderBy(journal.id).limit(size + 1);
+    const next = entries.length > size ? entries[size - 1].id : null;
+    return Response.json({ success: true, data: entries.slice(0, size), next },{headers:{'Cache-Control':'private, no-store'}});
   } catch {
     console.error('Error fetching journal entries');
     return Response.json({ success: false, message: 'Error fetching journal entries' }, { status: 500 });

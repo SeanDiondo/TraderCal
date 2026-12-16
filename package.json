@@ -10,6 +10,7 @@
     "test": "node --import tsx --test tests/cryo.test.ts tests/journal.test.ts api/news.test.ts src/utils/journalAnalytics.test.ts",
     "preview": "vite preview",
     "server": "tsx server.ts",
+    "db:health": "tsx scripts/db-health.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },

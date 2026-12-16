@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, varchar, text, timestamp, numeric, jsonb, primaryKey, unique } from 'drizzle-orm/pg-core';
+import { pgTable, serial, integer, varchar, text, timestamp, numeric, jsonb, primaryKey, index, unique } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -26,12 +26,12 @@ export const journal = pgTable('journal', {
   signalId: text('signal_id'),
   trade: jsonb('trade'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-}, t => [unique().on(t.userId, t.signalId)]);
+}, t => [unique().on(t.userId, t.signalId), index("journal_owner_id_idx").on(t.userId, t.id)]);
 
 export const signals = pgTable('cryo_events', {
   signal: text().notNull(), stage: text().notNull(), snapshot: jsonb().notNull(),
   received: timestamp({withTimezone:true}).defaultNow().notNull(),
-}, t => [primaryKey({columns:[t.signal,t.stage]})]);
+}, t => [primaryKey({columns:[t.signal,t.stage]}), index("cryo_feed_idx").on(t.received, t.signal)]);
 
 export const decisions = pgTable('cryo_decisions', {
   owner: integer().references(()=>users.id).notNull(), signal: text().notNull(),
@@ -49,7 +49,7 @@ export const limits = pgTable('cryo_limits', {
 export const audit = pgTable('cryo_audit', {
   id: serial().primaryKey(), actor: text().notNull(), action: text().notNull(), signal: text(),
   at: timestamp({withTimezone:true}).defaultNow().notNull(),
-});
+}, t => [index("cryo_audit_at_idx").on(t.at)]);
 
 export const economicEvents = pgTable('economic_events', {
   id: varchar('id', { length: 64 }).primaryKey(),
@@ -63,7 +63,7 @@ export const economicEvents = pgTable('economic_events', {
   actual: text('actual'),
   forecast: text('forecast'),
   unit: text('unit'),
-});
+}, t => [index("economic_scheduled_idx").on(t.scheduledAt)]);
 
 export const economicCalendarSync = pgTable('economic_calendar_sync', {
   id: integer('id').primaryKey().default(1),

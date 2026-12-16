@@ -112,23 +112,45 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       return reply(403, 'Access denied');
     if (req.method === 'GET' && !engine) {
       if (format && !['csv', 'jsonl'].includes(format)) return reply(400, 'Invalid format');
+      const focus = url.searchParams.get('signal');
+      const cursor = url.searchParams.get('before');
+      const match = cursor?.match(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)~([A-Za-z0-9_.:-]{1,96})$/);
+      if ((cursor !== null && (!match || !Number.isFinite(Date.parse(match[1])))) ||
+          (focus !== null && !/^[A-Za-z0-9_.:-]{1,96}$/.test(focus)) ||
+          (focus && cursor) || (format && (focus || cursor))) return reply(400, 'Invalid feed parameters');
+      const size = 20;
+      // Identify one latest row per signal before reading its full event history.
       const { rows } = await q(
-        `WITH feed AS (
-        SELECT signal,jsonb_agg(snapshot ORDER BY received,stage) events,max(received) latest
-        FROM cryo_events GROUP BY signal)
-        SELECT f.signal,f.events,d.decision,j.trade,j.pnl_usd,j.date,j.usd_to_php
-        FROM feed f LEFT JOIN cryo_decisions d ON d.signal=f.signal AND d.owner=$1
-        LEFT JOIN journal j ON j.signal_id=f.signal AND j.user_id=$1 ORDER BY latest DESC`,
-        [owner],
+        `WITH page AS (
+          SELECT e.signal,e.received,d.decision
+          FROM cryo_events e LEFT JOIN cryo_decisions d ON d.signal=e.signal AND d.owner=$1
+          WHERE ($2::boolean OR d.decision IS DISTINCT FROM 'Skipped')
+            AND ($3::text IS NULL OR e.signal=$3)
+            AND ($4::timestamptz IS NULL OR (e.received,e.signal)<($4,$5))
+            AND NOT EXISTS (SELECT 1 FROM cryo_events newer WHERE newer.signal=e.signal
+              AND (newer.received,newer.stage)>(e.received,e.stage))
+          ORDER BY e.received DESC,e.signal DESC LIMIT $6)
+        SELECT p.signal,p.decision,j.trade,j.pnl_usd,j.date,j.usd_to_php,
+          to_char(p.received AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp,
+          (SELECT jsonb_agg(snapshot ORDER BY received,stage) FROM cryo_events WHERE signal=p.signal) events
+        FROM page p LEFT JOIN journal j ON j.signal_id=p.signal AND j.user_id=$1
+        ORDER BY p.received DESC,p.signal DESC`,
+        [owner, !!format, focus, match?.[1] ?? null, match?.[2] ?? null, format ? null : size + 1],
       );
       if (format) {
         await audit('export.' + format);
         return download(rows, format);
       }
       await audit('read');
-      const visible = rows.filter((row: Row) => row.decision !== 'Skipped')
-        .map((row: Row) => ({ ...row, events: row.events.map(displayEvent) }));
-      return Response.json({ rows: visible, key: publicKey() }, { headers });
+      const last = rows[size - 1];
+      const next = rows.length > size ? last.stamp + '~' + last.signal : null;
+      const visible = rows.slice(0, size)
+        .map((row: Row) => ({
+          signal: row.signal, decision: row.decision, trade: row.trade,
+          date: row.date, pnl_usd: row.pnl_usd, usd_to_php: row.usd_to_php,
+          events: row.events.map(displayEvent),
+        }));
+      return Response.json({ rows: visible, next, key: publicKey() }, { headers });
     }
     if (req.method !== 'POST') return reply(405, 'Unsupported method');
     if (!req.headers.get('content-type')?.startsWith('application/json')) return reply(415, 'Expected JSON');

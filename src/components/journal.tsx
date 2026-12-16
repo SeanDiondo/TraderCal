@@ -11,6 +11,7 @@ import { priceFields, useJournalRate } from './useJournalRate';
 const emptyPrices = { entryPrice: '', takeProfit: '', stopLoss: '' };
 
 interface JournalResponse {
+  next?: number;
   success: boolean;
   message?: string;
   data: Array<{
@@ -71,37 +72,38 @@ const Journal: React.FC = () => {
 
   // Load trades from API on mount
   useEffect(() => {
+    const controller = new AbortController();
     const fetchTrades = async () => {
       try {
-        const response = await fetch('/api/journal', {
-          cache: 'no-store',
-        });
-        const data: JournalResponse = await response.json();
-        if (data.success) {
-          const formattedTrades = data.data.map((trade) => ({
-            id: trade.id.toString(), signalId:trade.signalId,
-            entryPrice: trade.entryPrice,
-            takeProfit: trade.takeProfit,
-            stopLoss: trade.stopLoss,
-            date: trade.date,
-            pair: trade.pair,
-            pnlUsd: parseFloat(trade.pnlUsd),
-            usdToPhp: parseFloat(trade.usdToPhp),
-          }));
-          setTrades(formattedTrades.filter((trade) => Number.isFinite(trade.pnlUsd) && Number.isFinite(trade.usdToPhp)));
-        } else if (data.message === 'Unauthorized') {
-          window.location.href = '/login';
-        } else {
-          setLoadError(data.message || 'Could not load journal entries.');
-        }
+        const trades: Trade[] = [];
+        let after = 0;
+        do {
+          const response = await fetch('/api/journal' + (after ? '?after=' + after : ''), {
+            cache: 'no-store', signal: controller.signal,
+          });
+          if (response.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+          const data: JournalResponse = await response.json();
+          if (!response.ok || !data.success || (data.next && data.next <= after)) throw Error();
+          for (const trade of data.data) {
+            const pnlUsd = parseFloat(trade.pnlUsd);
+            const usdToPhp = parseFloat(trade.usdToPhp);
+            if (Number.isFinite(pnlUsd) && Number.isFinite(usdToPhp))
+              trades.push({ ...trade, id: String(trade.id), pnlUsd, usdToPhp });
+          }
+          after = data.next ?? 0;
+        } while (after);
+        setTrades(trades);
       } catch {
-        setLoadError('Could not load journal entries. Check your connection and retry.');
+        if (!controller.signal.aborted) setLoadError('Could not load journal entries. Check your connection and retry.');
       } finally {
-        setLoadingTrades(false);
+        if (!controller.signal.aborted) setLoadingTrades(false);
       }
     };
-
-    fetchTrades();
+    void fetchTrades();
+    return () => controller.abort();
   }, []);
 
   const conversionRate = (editingId && Number(formData.usdToPhp)) || usdToPhpRate;
@@ -218,41 +220,19 @@ const Journal: React.FC = () => {
     });
   };
 
-  // Get unique months from trades with trade counts
-  const getAvailableMonths = () => {
-    const monthCounts: { [key: string]: number } = {};
-    
-    trades.forEach(trade => {
-      const date = parseTradeDate(trade.date);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      monthCounts[monthKey] = (monthCounts[monthKey] || 0) + 1;
-    });
-    
-    // Add current month even if empty to allow adding trades for current month
-    const currentDate = new Date();
-    const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
-    if (!monthCounts[currentMonth]) {
-      monthCounts[currentMonth] = 0;
+  const months = React.useMemo(() => {
+    const groups = new Map<string, Trade[]>();
+    groups.set(formatDateInput(new Date()).slice(0, 7), []);
+    for (const trade of trades) {
+      const month = trade.date.slice(0, 7);
+      if (!groups.has(month)) groups.set(month, []);
+      groups.get(month)!.push(trade);
     }
-    
-    return Array.from(Object.entries(monthCounts))
-      .map(([month, count]) => ({ month, count }))
-      .sort((a, b) => b.month.localeCompare(a.month));
-  };
+    return groups;
+  }, [trades]);
 
-  // Filter trades by selected month
-  const getFilteredTrades = () => {
-    if (selectedMonth === 'all') return trades;
-    return trades.filter(trade => {
-      const date = parseTradeDate(trade.date);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      return monthKey === selectedMonth;
-    });
-  };
-
-  // Pagination logic
   const ITEMS_PER_PAGE = 10;
-  const filteredTrades = getFilteredTrades();
+  const filteredTrades = selectedMonth === 'all' ? trades : months.get(selectedMonth) ?? [];
   const totalPages = Math.ceil(filteredTrades.length / ITEMS_PER_PAGE);
   const displayedPage = Math.min(currentPage, Math.max(totalPages, 1));
   const paginatedTrades = filteredTrades.slice(
@@ -277,10 +257,6 @@ const Journal: React.FC = () => {
     return total;
   };
 
-  const monthTrades = (month: string) => trades.filter((trade) => {
-    const date = parseTradeDate(trade.date);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === month;
-  });
   return (
     <div className={styles.journal}>
       <div className="container">
@@ -292,8 +268,8 @@ const Journal: React.FC = () => {
         <section className={styles.monthsSection} aria-label="Month journals">
           <h2 className={styles.monthsTitle}>Month journals</h2>
           <div className={styles.monthCardsGrid}>
-            {['all', ...getAvailableMonths().map(item => item.month)].map(month => {
-              const entries = month === 'all' ? trades : monthTrades(month);
+            {['all', ...Array.from(months.keys()).sort().reverse()].map(month => {
+              const entries = month === 'all' ? trades : months.get(month)!;
               const count = entries.length;
               const pnl = count ? sumPnl(entries) : null;
               const wins = entries.filter(t => t.pnlUsd > 0).length;
@@ -322,7 +298,7 @@ const Journal: React.FC = () => {
         </section>
 
         <div className={styles.journalActions}>
-          <button type="button" className={styles.addButton} onClick={addTrade}>
+          <button type="button" className={styles.addButton} disabled={loadingTrades} onClick={addTrade}>
             {showForm ? 'Cancel' : '+ Add Trade'}
           </button>
           <button type="button" className={styles.exportButton}

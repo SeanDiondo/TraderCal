@@ -64,6 +64,7 @@ test('migration, private feed, replay, immutable features, ownership and exports
     INSERT INTO journal(user_id,date,pair,pnl_usd,usd_to_php) VALUES(1,'2024-01-01','legacy',12,50)`);
   const old = await db.query('select id,pnl_usd,user_id from journal');
   await migrate('0004_cryogenesis');
+  await migrate('0005_feed_indexes');
   assert.deepEqual((await db.query('select id,pnl_usd,user_id from journal')).rows, old.rows);
   process.env.JWT_SECRET = 'j'.repeat(40);
   process.env.CRYO_USER_IDS = '1,2';
@@ -177,6 +178,33 @@ test('migration, private feed, replay, immutable features, ownership and exports
   const updated = (await realized()).filter((r: { signalId: string }) => r.signalId === 's2');
   assert.equal(updated.length, 1);
   assert.deepEqual([updated[0].entryPrice, Number(updated[0].pnlUsd), Number(updated[0].usdToPhp)], [null, 0, 58.25]);
+  await db.exec(`INSERT INTO cryo_events(signal,stage,snapshot,received)
+    SELECT 'test'||n,stage,snapshot,'2030-01-01T01:01:01.123456Z' FROM cryo_events,generate_series(1,23) n
+    WHERE signal='s2';
+    INSERT INTO cryo_decisions(owner,signal,decision) VALUES(2,'test9','Skipped');
+    INSERT INTO journal(user_id,date,pair,pnl_usd,usd_to_php)
+    SELECT 2,'2025-04-01','test',1,55 FROM generate_series(1,250)`);
+  const page = async (suffix = '') => (await call(token(2), undefined, 'cryogenesis' + suffix)).json();
+  const first = await page();
+  assert.equal(first.rows.length, 20);
+  const second = await page('?before=' + encodeURIComponent(first.next));
+  assert.equal(second.next, null);
+  const ids = new Set([...first.rows, ...second.rows].map(row => row.signal));
+  assert.equal(ids.size, 24);
+  assert.ok(!ids.has('test9'));
+  assert.equal((await page('?signal=s1')).rows[0].events.length, 4);
+  assert.equal((await call(token(2), undefined, 'cryogenesis?before=invalid')).status, 400);
+  assert.match(await (await call(token(2), undefined, 'cryogenesis?export=jsonl')).text(), /test9/);
+  const batch = async (after: number) => (await GET(new Request('https://test/api/journal?after=' + after, {
+    headers: { authorization: 'Bearer ' + token(2) },
+  }))).json();
+  const initial = await batch(0);
+  assert.equal(initial.data.length, 250);
+  const remaining = await batch(initial.next);
+  assert.equal(remaining.data.length, 2);
+  assert.equal(remaining.next, null);
+  assert.ok(remaining.data[0].id > initial.next);
+  await assert.rejects(db.exec('DELETE FROM cryo_audit'), /append-only/);
   await db.exec("update cryo_limits set hits=100 where actor='1'");
   assert.equal((await call(token(1))).status, 429);
 });

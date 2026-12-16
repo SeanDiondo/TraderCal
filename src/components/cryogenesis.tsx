@@ -7,7 +7,7 @@ import type { Plan } from '../server/scannerPlan';
 
 type Row = Omit<StoredRow, 'events'> & { events: (Signal & { plan?: Plan; reason?: string })[] };
 
-type Feed = { rows: Row[]; key?: string };
+type Feed = { rows: Row[]; next?: string; key?: string };
 const clock = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila',
   dateStyle: 'medium',
@@ -200,16 +200,15 @@ export default function Cryogenesis() {
       setBusy(false);
     }
   }
-  async function load() {
-    try {
-      setFeed(await (await request()).json());
-    } catch (e) {
-      setFeed(undefined);
-      throw e;
-    }
+  const [pages, setPages] = useState<string[]>(['']);
+  async function load(history: string[] = ['']) {
+    setFeed(await (await request(undefined, history.at(-1))).json());
+    setPages(history);
+    if (history.length > 1 || !history[0]) window.scrollTo(0, 0);
   }
   useEffect(() => {
-    const start = setTimeout(() => void run(load), 0);
+    const start = setTimeout(() => void run(() => load(location.hash
+      ? ['?signal=' + encodeURIComponent(location.hash.slice(1))] : [''])), 0);
     return () => clearTimeout(start);
   }, []);
   useEffect(() => {
@@ -218,7 +217,7 @@ export default function Cryogenesis() {
   const save = (body: unknown) =>
     run(async () => {
       await request(body);
-      await load();
+      await load(pages);
       setMessage('Saved');
     });
   function download(format: string) {
@@ -262,7 +261,11 @@ export default function Cryogenesis() {
       <p>Private signal monitor · Philippine time · Manual trades only</p>
       <fieldset disabled={busy}>
         <div className={css.bar}>
-          <button onClick={() => run(load)}>Refresh</button>
+          <button onClick={() => run(() => load(pages))}>Refresh</button>
+          {pages[0] && <button onClick={() => {
+            history.replaceState(null, '', location.pathname);
+            void run(() => load());
+          }}>All signals</button>}
           <Link to="/journal">Trading journal</Link>
           {['csv', 'jsonl'].map((f) => (
             <button key={f} onClick={() => download(f)}>
@@ -284,6 +287,12 @@ export default function Cryogenesis() {
         {visibleRows.map((row) => (
           <Card key={row.signal} row={row} save={save} fx={fx} />
         ))}
+        <div className={css.bar}>
+          {pages.length > 1 && <button onClick={() => run(() => load(pages.slice(0, -1)))}>Newer signals</button>}
+          {feed.next && <button onClick={() => run(() => load([...pages, '?before=' + encodeURIComponent(feed.next!)]))}>
+            Older signals
+          </button>}
+        </div>
       </fieldset>
     </section>
   );

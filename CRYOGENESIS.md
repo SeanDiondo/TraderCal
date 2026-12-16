@@ -46,3 +46,12 @@ integrations/install_tradercal.py expects the reviewed original listener checksu
 Login sets an HttpOnly, SameSite=Strict cookie scoped to /api. Production requires HTTPS. Existing browser sessions using local storage must sign in again. Logout clears the browser cookie. Signed tokens remain valid until expiry. Keep authorization headers, cookie headers, login bodies, webhook credentials and exports out of logs.
 
 The regular feed omits skipped rows and raw scanner messages. Confirmed cards display the next-open reference, stops and targets explicitly listed by the scanner. Missing prices remain unavailable. Exports retain the complete private history. Authenticated browsers can inspect the data they receive.
+
+## Database operations
+
+- Apply migration 0005 once using `npm run db:migrate`. It adds four indexes without changing table data.
+- Run `npm run db:health` for aggregate connection, storage, feed, news, audit age and index checks. Expect four indexes after migration. This command is read-only and can wake an idle database.
+- Review Neon project Usage monthly for billed compute hours and storage. SQL connection counts are a point-in-time diagnostic only.
+- Retain the append-only audit log. Review records older than 90 days and total audit size monthly before deciding on archival. The review threshold never deletes records. Never disable the audit or signal triggers for cleanup.
+- Check production Backup & Restore before migrations. Confirm the recovery window and snapshot list. When testing recovery, use an isolated branch and verify journal counts and signal links before considering any production restore.
+- Feed reads return up to 20 signals. Pass the URL-encoded next token as before for older signals or signal for a single journal link. Exports include full history. Journal reads return up to 250 entries and accept next as after. Continue until next is null for complete analytics and exports.
