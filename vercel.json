@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "crons": [
-    { "path": "/api/cron/calendar", "schedule": "0 23 * * *" }
+    { "path": "/api/news", "schedule": "0 23 * * *" }
   ],
   "rewrites": [
     {

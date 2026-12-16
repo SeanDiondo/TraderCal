@@ -33,13 +33,21 @@
   margin: 0 auto 1rem;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
   gap: 1rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
 
+.toolbar strong { display: block; margin-bottom: 4px; font-size: 1rem; }
+.current { color: var(--link); }
 .refreshButton {
+  min-height: 44px;
   border: 0;
   border-radius: 6px;
   padding: 0.65rem 1rem;
@@ -50,7 +58,7 @@
   cursor: pointer;
 }
 
-.refreshButton:hover:not(:disabled) { background: var(--primary); }
+.refreshButton:hover:not(:disabled) { background: var(--hover); }
 .refreshButton:disabled { opacity: 0.65; cursor: wait; }
 .error p { margin: 0 0 0.75rem; }
 .error .refreshButton { margin-top: 0.25rem; }
@@ -75,54 +83,10 @@
 .sectionEmpty { color: var(--muted); background: var(--card); padding: 1.25rem; border-radius: 8px; }
 .countdown { color: var(--link); font-weight: 700; font-variant-numeric: tabular-nums; }
 .activeCountdown { color: var(--danger); font-weight: 700; font-variant-numeric: tabular-nums; }
-.eventCardActive { border: 2px solid var(--danger); box-shadow: var(--shadow); }
+.eventCard.eventCardActive { border: 2px solid var(--danger); box-shadow: var(--shadow); }
 .activeBadge { background: var(--blush); color: var(--danger); border-radius: 20px; padding: .3rem .65rem; font-size: .75rem; font-weight: 800; }
 .warning { background: var(--blush); color: var(--danger); border-left: 4px solid var(--danger); padding: .75rem; border-radius: 4px; font-weight: 600; }
 .period { color: var(--muted); font-size: .9rem; margin: 0 0 .75rem; }
-
-.legend {
-  display: flex;
-  justify-content: center;
-  gap: 2rem;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-}
-
-.fallbackNotice {
-  max-width: 900px;
-  margin: 0 auto 2rem;
-  padding: 1rem;
-  background: rgba(251, 191, 36, 0.1);
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  border-radius: 8px;
-  border-left: 4px solid var(--warning);
-}
-
-.fallbackNotice p {
-  font-size: 0.9rem;
-  color: var(--muted);
-  margin: 0;
-  line-height: 1.5;
-}
-
-.fallbackNotice a {
-  color: var(--link);
-  text-decoration: underline;
-}
-
-.legendItem {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
-  color: var(--text);
-}
-
-.impactDot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
 
 .highImpact {
   background-color: #b52d40;
@@ -142,7 +106,7 @@
 
 .eventsList {
   display: grid;
-  gap: 1.5rem;
+  gap: 1rem;
   max-width: 900px;
   margin: 0 auto;
 }
@@ -205,6 +169,8 @@
 
 .eventTime {
   display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 1rem;
   margin-bottom: 1rem;
   font-size: 0.9rem;
@@ -274,7 +240,8 @@
     grid-template-columns: 1fr;
   }
 
-  .toolbar { justify-content: center; }
+  .toolbar { padding: 16px; }
+  .refreshButton { width: 100%; }
 
   .eventData {
     grid-template-columns: 1fr;

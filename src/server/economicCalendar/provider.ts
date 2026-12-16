@@ -71,7 +71,9 @@ export async function fetchProviderCalendar(etag: string | null, fetcher: typeof
   if (!response.ok) throw new Error(response.status === 429 ? `XOOMAR rate limited the request${response.headers.get('retry-after') ? `; retry after ${response.headers.get('retry-after')} seconds` : ''}` : `XOOMAR request failed (${response.status})`);
   let payload: unknown;
   try { payload = await response.json(); } catch { throw new Error('XOOMAR returned invalid JSON'); }
-  return { notModified: false as const, etag: response.headers.get('etag'), events: normalizeCalendarPayload(payload) };
+  const events = normalizeCalendarPayload(payload);
+  if (!events.length) throw new Error('XOOMAR returned no valid high-impact events');
+  return { notModified: false as const, etag: response.headers.get('etag'), events };
 }
 
 export function warningWindow(scheduledAt: string | Date, now: Date, beforeMinutes = calendarConfig.warningBeforeMinutes, afterMinutes = calendarConfig.warningAfterMinutes) {
@@ -88,4 +90,10 @@ export function manilaDate(date: Date): string {
 export function isManilaSyncTime(date: Date): boolean {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
   return parts === '07:00';
+}
+
+// Each daily calendar covers 07:00 Manila through 06:59 the following day.
+export function calendarDayStart(now: Date): Date {
+  const shifted = new Date(now.getTime() - 7 * 60 * 60_000);
+  return new Date(`${manilaDate(shifted)}T07:00:00+08:00`);
 }

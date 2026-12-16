@@ -23,7 +23,9 @@ The Vite development server forwards `/api` requests to the Express server on po
 
 The project includes Vercel API handlers under `api/` and a Vite static build. Configure `DATABASE_URL`, `JWT_SECRET`, and `CRON_SECRET` in the deployment environment. Do not use `VITE_` prefixes for server credentials; Vite exposes those values to browser code.
 
-The Economic Calendar reads normalized events from PostgreSQL. Vercel Cron calls `/api/cron/calendar` daily at 23:00 UTC (07:00 Asia/Manila). The long-running Express server also checks at 07:00 Asia/Manila. Both use a database day claim, so multiple instances cannot make duplicate daily provider requests. Calendar page visits do not call XOOMAR. The provider ETag is retained and sent with `If-None-Match`; 304 responses count as a successful sync without replacing events. A failed request leaves stored events intact and exposes the last error and last successful sync time.
+The calendar refreshes daily at 07:00 Asia/Manila (23:00 UTC). Vercel Cron reads `/api/news`, which also checks for missed updates when the page opens. The Express timer and the separate authenticated `/api/cron/calendar` endpoint use the same database claim. A successful check covers the period until the next 07:00. Refreshing the page cannot force an additional provider call during that period.
+
+A five-minute database lease prevents concurrent fetches. After a failed fetch, the next request can retry after 30 minutes. Open, visible tabs check every 15 minutes. An HTTP 304 confirms the saved data. A new nonempty snapshot replaces the previous one in a single Neon transaction. Empty or invalid snapshots leave the previous events available.
 
 ### Provider and licensing
 
