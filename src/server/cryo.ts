@@ -49,6 +49,7 @@ function download(rows: Row[], format: string) {
       decision: r.decision,
       outcome: r.trade,
       realizedUsd: r.pnl_usd,
+      date: r.date, usdToPhp: r.usd_to_php,
     })),
   );
   const quote = (x: unknown) => {
@@ -57,7 +58,7 @@ function download(rows: Row[], format: string) {
   };
   const body = csv
     ? [
-        'signal,stage,at,features,decision,outcome,realizedUsd',
+        'signal,stage,at,features,decision,outcome,realizedUsd,date,usdToPhp',
         ...records.map((r) => Object.values(r).map(quote).join(',')),
       ].join('\r\n')
     : records.map((r) => JSON.stringify(r)).join('\n');
@@ -115,7 +116,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
         `WITH feed AS (
         SELECT signal,jsonb_agg(snapshot ORDER BY received,stage) events,max(received) latest
         FROM cryo_events GROUP BY signal)
-        SELECT f.signal,f.events,d.decision,j.trade,j.pnl_usd
+        SELECT f.signal,f.events,d.decision,j.trade,j.pnl_usd,j.date,j.usd_to_php
         FROM feed f LEFT JOIN cryo_decisions d ON d.signal=f.signal AND d.owner=$1
         LEFT JOIN journal j ON j.signal_id=f.signal AND j.user_id=$1 ORDER BY latest DESC`,
         [owner],
@@ -213,12 +214,31 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       ]);
       const event: Signal = events.rows[0]?.snapshot;
       if (!event) return await reject('Unknown signal');
-      const existing = await q('SELECT trade FROM journal WHERE user_id=$1 AND signal_id=$2', [
+      const existing = await q('SELECT trade,usd_to_php FROM journal WHERE user_id=$1 AND signal_id=$2', [
         owner,
         signal,
       ]);
-      const decision = input.action === 'trade' ? 'Taken' : input.decision;
-      if (input.action === 'trade') {
+      const decision = input.action === 'decide' ? input.decision : 'Taken';
+      if (input.action === 'journal') {
+        if (event.stage === 'possible') return await reject('Watch only');
+        const day = (time: number) => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
+        if (input.date < day(Date.parse(events.rows.at(-1).snapshot.at)) || input.date > day(Date.now()))
+          return await reject('Check the trade date in Philippine time');
+        const previous = existing.rows[0];
+        const rate = Number(previous?.usd_to_php ?? input.usdToPhp);
+        const trade = {
+          ...previous?.trade, status: 'Closed', direction: event.direction, timeframe: event.timeframe,
+          entry: input.prices?.entry ?? null, initialStop: input.prices?.initialStop ?? null,
+          target: input.prices?.target ?? null, usdToPhp: rate, rr: undefined,
+        };
+        await q(
+          `INSERT INTO journal(user_id,signal_id,pair,date,pnl_usd,usd_to_php,trade)
+          VALUES ($1,$2,$3,$4,$5,$6,$7)
+          ON CONFLICT(user_id,signal_id) DO UPDATE SET date=excluded.date,pnl_usd=excluded.pnl_usd,
+          usd_to_php=excluded.usd_to_php,trade=excluded.trade`,
+          [owner, signal, event.pair, input.date, input.pnlUsd.toFixed(2), rate, trade],
+        );
+      } else if (input.action === 'trade') {
         if (event.stage === 'possible') return await reject('Watch only');
         const t = {
           ...input.trade,

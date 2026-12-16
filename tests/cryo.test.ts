@@ -166,6 +166,17 @@ test('migration, private feed, replay, immutable features, ownership and exports
   assert.equal(entries[0].date, '2025-04-02');
   assert.equal((await call(token(1), { ...command, trade: minimal })).status, 200);
   assert.equal((await (await call(token(1))).json()).rows[0].pnl_usd, '29.00');
+  assert.equal((await call(key, { ...confirmed, signal: 's2' }, 'cryo-engine')).status, 200);
+  const record = { action: 'journal', signal: 's2', date: '2025-04-03', pnlUsd: -5.25, usdToPhp: 58.25,
+    prices: { entryPrice: '101.2500', stopLoss: '95', takeProfit: '110' } };
+  assert.equal((await call(token(2), record)).status, 200);
+  const linked = (await realized()).find((r: { signalId: string }) => r.signalId === 's2');
+  assert.deepEqual([linked.date, linked.pair, linked.entryPrice, linked.stopLoss, linked.takeProfit,
+    Number(linked.pnlUsd), Number(linked.usdToPhp)], [record.date, event.pair, '101.2500', '95', '110', -5.25, 58.25]);
+  assert.equal((await call(token(2), { ...record, prices: {}, pnlUsd: 0, usdToPhp: 60 })).status, 200);
+  const updated = (await realized()).filter((r: { signalId: string }) => r.signalId === 's2');
+  assert.equal(updated.length, 1);
+  assert.deepEqual([updated[0].entryPrice, Number(updated[0].pnlUsd), Number(updated[0].usdToPhp)], [null, 0, 58.25]);
   await db.exec("update cryo_limits set hits=100 where actor='1'");
   assert.equal((await call(token(1))).status, 429);
 });

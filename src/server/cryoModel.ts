@@ -1,3 +1,4 @@
+import { journalPrices } from './journalPrices.js';
 import * as decimal from 'decimal.js-light';
 import { z } from 'zod';
 
@@ -79,6 +80,11 @@ const tradeSchema = z
 
 export const commandSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('decide'), signal: id, decision: z.enum(['Watching', 'Skipped']) }),
+  z.strictObject({
+    action: z.literal('journal'), signal: id, date: z.iso.date(), prices: journalPrices,
+    pnlUsd: z.number().min(-99999999.99).max(99999999.99).multipleOf(0.01),
+    usdToPhp: price.max(999999).min(0.0001),
+  }),
   z.strictObject({ action: z.literal('trade'), signal: id, trade: tradeSchema }),
   z.strictObject({
     action: z.literal('push'),
@@ -112,7 +118,9 @@ export type Row = {
   signal: string;
   events: Signal[];
   decision: string | null;
-  trade: (Trade & { rr: number }) | null;
+  date: string | null;
+  usd_to_php: string | null;
+  trade: Record<'entry' | 'initialStop' | 'target', string | number | null> | null;
   pnl_usd: string | null;
 };
 export function calculate(t: Trade, direction: Signal['direction']) {

@@ -7,11 +7,7 @@ import JournalAnalytics from './journalAnalytics';
 import { Link } from 'react-router-dom';
 import { downloadJournal, type JournalEntry as Trade } from '../utils/journalCsv';
 
-const priceFields = [
-  ['entryPrice', 'Entry Price'],
-  ['takeProfit', 'Take Profit'],
-  ['stopLoss', 'Stop Loss'],
-] as const;
+import { priceFields, useJournalRate } from './useJournalRate';
 const emptyPrices = { entryPrice: '', takeProfit: '', stopLoss: '' };
 
 interface JournalResponse {
@@ -35,9 +31,11 @@ const Journal: React.FC = () => {
   const dateField = React.useRef<HTMLInputElement>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [usdToPhpRate, setUsdToPhpRate] = useState<number>(56.50);
+  const { rate: usdToPhpRate, failed, retry } = useJournalRate();
   const [displayCurrency, setDisplayCurrency] = useState<JournalCurrency>('USD');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const requested = new URLSearchParams(location.search).get('month');
+    if (requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested)) return requested;
     const currentDate = new Date();
     return `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
   });
@@ -106,34 +104,14 @@ const Journal: React.FC = () => {
     fetchTrades();
   }, []);
 
-  // Fetch real-time USD/PHP exchange rate
-  useEffect(() => {
-    const fetchExchangeRate = async () => {
-      try {
-        const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD', { credentials: 'omit', referrerPolicy: 'no-referrer' });
-        const data = await response.json();
-        if (data.rates && data.rates.PHP) {
-          setUsdToPhpRate(data.rates.PHP);
-        }
-      } catch {
-        // Keep the default conversion rate if the public feed is offline.
-      }
-    };
-
-    fetchExchangeRate();
-  }, []);
-
-
+  const conversionRate = (editingId && Number(formData.usdToPhp)) || usdToPhpRate;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveError(null);
     
     try {
-      const conversionRate = editingId
-        ? Number(formData.usdToPhp) || usdToPhpRate
-        : usdToPhpRate;
-      
+      if (!conversionRate) return;
       const entry = {
         date: formData.date,
         pair: formData.pair.trim().toUpperCase(),
@@ -190,7 +168,7 @@ const Journal: React.FC = () => {
       date: formatDateInput(new Date()),
       pair: '',
       pnlUsd: '',
-      usdToPhp: usdToPhpRate.toString()
+      usdToPhp: ''
     });
     setShowForm(true);
   };
@@ -393,7 +371,9 @@ const Journal: React.FC = () => {
                   />
                 </label>
               ))}
-              <button type="submit" className={styles.submitButton}>
+              <span>USD to PHP · {conversionRate?.toFixed(4) ?? (failed
+                ? <button type="button" onClick={retry}>Retry rate</button> : 'Loading…')}</span>
+              <button type="submit" disabled={!conversionRate} className={styles.submitButton}>
                 {editingId ? 'Update' : 'Add'}
               </button>
             </div>

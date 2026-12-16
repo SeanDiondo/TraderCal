@@ -1,3 +1,4 @@
+import { priceFields, useJournalRate } from './useJournalRate';
 import css from './styles/Cryo.module.css';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,7 +14,7 @@ const clock = new Intl.DateTimeFormat('en-PH', {
   timeStyle: 'short',
 });
 const stamp = (v: string) => clock.format(new Date(v)) + ' PHT';
-const local = (v?: string) => (v ? new Date(Date.parse(v) + 8 * 3600000).toISOString().slice(0, 19) : '');
+const local = (v?: string) => (v ? new Date(Date.parse(v) + 8 * 3600000).toISOString().slice(0, 10) : '');
 async function request(body?: unknown, format = '') {
   const response = await fetch('/api/cryogenesis' + format, {
     method: body ? 'POST' : 'GET',
@@ -29,95 +30,49 @@ async function request(body?: unknown, format = '') {
   if (!response.ok) throw Error((await response.json()).message || 'Request failed');
   return response;
 }
-const fields = {
-  entry: 'Entry price',
-  initialStop: 'Initial stop',
-  currentStop: 'Current stop',
-  target: 'Take profit',
-  size: 'Position size (units)',
-  margin: 'Margin (USD)',
-  leverage: 'Leverage (×, optional)',
-  exit: 'Exit price',
-  usdToPhp: 'USD to PHP',
-};
-function TradeEditor({ row, save }: { row: Row; save: (body: unknown) => Promise<void> }) {
+type CardProps = { row: Row; save: (body: unknown) => Promise<void>; fx: ReturnType<typeof useJournalRate> };
+
+function TradeEditor({ row, save, fx }: CardProps) {
   const t = row.trade;
-  const [closed, setClosed] = useState(t?.status === 'Closed');
+  const today = local(new Date().toISOString());
+  const rate = Number(row.usd_to_php) || fx.rate;
   return (
     <details open={location.hash.slice(1) === row.signal}>
       <summary>{t ? 'Review or edit trade' : 'Taken · record trade'}</summary>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          const trade: Record<string, unknown> = {
-            status: closed ? 'Closed' : 'Open',
-            leverage: null,
-            notes: String(data.get('notes') ?? '').trim() || null,
-            screenshots: String(data.get('screenshots')).trim() ? String(data.get('screenshots')).split(/\s+/).filter(Boolean) : null,
-          };
-          for (const name of Object.keys(fields)) if (data.get(name)) trade[name] = Number(data.get(name));
-          for (const name of ['enteredAt', 'rftAt'])
-            if (data.get(name)) trade[name] = new Date(data.get(name) + '+08:00').toISOString();
-          void save({ action: 'trade', signal: row.signal, trade });
-        }}
-      >
-        <p>Linear USD trades only. Open trades stay here until closed. Closed trades appear in the Trading Journal.</p>
+      <form onSubmit={e => {
+        e.preventDefault();
+        if (!rate) return;
+        const data = new FormData(e.currentTarget);
+        void save({
+          action: 'journal', signal: row.signal, date: data.get('date'), usdToPhp: rate,
+          pnlUsd: Number(data.get('pnlUsd')),
+          prices: Object.fromEntries(priceFields.map(([name]) => [name, data.get(name)])),
+        });
+      }}>
         <div className={css.grid}>
-          <label>
-            Status
-            <select
-              value={closed ? 'Closed' : 'Open'}
-              onChange={(e) => setClosed(e.target.value === 'Closed')}
-            >
-              <option>Open</option>
-              <option>Closed</option>
-            </select>
+          <label>Date (PHT)
+            <input type="date" name="date" min={local(row.events[0].at)} max={today}
+              required defaultValue={row.date || today} />
           </label>
-          <label>
-            Actual entry (PHT)
-            <input
-              required
-              type="datetime-local"
-              step="1"
-              name="enteredAt"
-              defaultValue={local(t?.enteredAt)}
-            />
+          <div>USD to PHP (automatic)
+            <p>{rate?.toFixed(4) ?? (fx.failed
+              ? <button type="button" onClick={fx.retry}>Retry rate</button> : 'Loading…')}</p>
+          </div>
+          {priceFields.map(([name, label, key]) => (
+            <label key={name}>{label} (optional)
+              <input type="number" step="any" min="0" name={name} defaultValue={t?.[key] ?? ''} />
+            </label>
+          ))}
+          <label>P&L (USD)
+            <input type="number" name="pnlUsd" step="0.01" required defaultValue={row.pnl_usd ?? ''} />
           </label>
-          <label>
-            RFT activated (PHT, optional)
-            <input type="datetime-local" step="1" name="rftAt" defaultValue={local(t?.rftAt)} />
-          </label>
-          {Object.entries(fields).map(([name, title]) =>
-            !closed && ['exit', 'usdToPhp'].includes(name) ? null : (
-              <label key={name}>
-                {title}
-                <input
-                  name={name}
-                  type="number"
-                  min="0"
-                  step="any"
-                  required={name !== 'leverage'}
-                  defaultValue={t?.[name as keyof typeof fields] ?? ''}
-                />
-              </label>
-            ),
-          )}
         </div>
-        <label>
-          Notes (optional)
-          <textarea name="notes" maxLength={3000} defaultValue={t?.notes ?? ''} />
-        </label>
-        <label>
-          Screenshot links (optional, up to five private HTTPS URLs, one per line)
-          <textarea name="screenshots" defaultValue={t?.screenshots?.join('\n')} />
-        </label>
-        <button type="submit">Save to journal</button>
+        <button type="submit" disabled={!rate}>Save to journal</button>
       </form>
     </details>
   );
 }
-function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> }) {
+function Card({ row, save, fx }: CardProps) {
   const s = row.events.at(-1)!;
   const confirmed = row.events.find((e) => e.stage === 'confirmed');
   const plan = confirmed?.plan;
@@ -190,18 +145,19 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
         </details>
       )}
       {t && (
-        <p>
-          {t.status} · Risk/reward 1 to {t.rr.toFixed(2)} ·{' '}
-          {row.pnl_usd === null ? 'Unrealized' : 'Net USD ' + row.pnl_usd}
-        </p>
+        <section aria-label="Recorded trade">
+          {row.pnl_usd === null ? 'Open trade · Enter realized P&L to add to journal' :
+            <Link to={'/journal?month=' + row.date?.slice(0, 7)}>View saved trade in journal</Link>}
+          <dl className={css.grid}>
+            <div><dt>Date</dt><dd>{row.date}</dd></div>
+            <div><dt>USD to PHP</dt><dd>{row.usd_to_php ?? '—'}</dd></div>
+            {priceFields.map(([name, label, key]) => (
+              <div key={name}><dt>{label}</dt><dd>{t[key] ?? '—'}</dd></div>
+            ))}
+            <div><dt>P&L (USD)</dt><dd>{row.pnl_usd ?? '—'}</dd></div>
+          </dl>
+        </section>
       )}
-      {t?.screenshots?.map((url, i) => (
-        <p key={i}>
-          <a href={url} target="_blank" rel="noreferrer">
-            Screenshot {i + 1}
-          </a>
-        </p>
-      ))}
       <div className={css.bar}>
         {!t &&
           ['Watching', 'Skipped'].map((decision) => (
@@ -223,12 +179,13 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
           Forex calculator
         </Link>
       </div>
-      {s.stage === 'possible' ? <p>Watch only · No confirmed entry</p> : <TradeEditor row={row} save={save} />}
+      {s.stage === 'possible' ? <p>Watch only · No confirmed entry</p> : <TradeEditor row={row} save={save} fx={fx} />}
     </article>
   );
 }
 
 export default function Cryogenesis() {
+  const fx = useJournalRate();
   const [feed, setFeed] = useState<Feed>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -325,7 +282,7 @@ export default function Cryogenesis() {
         {!feed.rows.length && <p>No active signals to display.</p>}
         {feed.rows.length > 0 && !visibleRows.length && <p>All signals have been skipped.</p>}
         {visibleRows.map((row) => (
-          <Card key={row.signal} row={row} save={save} />
+          <Card key={row.signal} row={row} save={save} fx={fx} />
         ))}
       </fieldset>
     </section>
