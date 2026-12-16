@@ -1,27 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import styles from './styles/navbar.module.css';
 
-// For menu visibility only. The API verifies the signature and feed permissions.
-function sessionExpiry() {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) return 0;
-    const [header, payload, signature, extra] = token.split('.');
-    if (!header || !payload || !signature || extra !== undefined) return 0;
-    const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-    return Number.isSafeInteger(exp) ? exp * 1000 : 0;
-  } catch {
-    return 0;
-  }
-}
-
-const Navbar: React.FC = () => {
+const Navbar = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(() => sessionExpiry() > Date.now());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const header = useRef<HTMLElement>(null);
@@ -32,24 +16,6 @@ const Navbar: React.FC = () => {
     setDark(!dark);
     try { localStorage.setItem('tradercal-theme', theme); } catch { /* Session only */ }
   };
-
-  useEffect(() => {
-    let timer: number | undefined;
-    const syncSession = () => {
-      window.clearTimeout(timer);
-      const remaining = sessionExpiry() - Date.now();
-      setIsLoggedIn(remaining > 0);
-      if (remaining > 0) timer = window.setTimeout(syncSession, Math.min(remaining, 2147483647));
-    };
-    syncSession();
-    window.addEventListener('storage', syncSession);
-    window.addEventListener('pageshow', syncSession);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('storage', syncSession);
-      window.removeEventListener('pageshow', syncSession);
-    };
-  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: PointerEvent) => {
@@ -84,17 +50,21 @@ const Navbar: React.FC = () => {
     setIsMobileMenuOpen(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const response = await fetch('/api/auth/login', { method: 'DELETE' });
+      if (!response.ok) throw Error();
+    } catch {
+      window.alert('Sign out failed. Check your connection and retry.');
+      return;
+    }
     if ('serviceWorker' in navigator) {
       void navigator.serviceWorker.getRegistration('/cryogenesis')
         .then(worker=>worker?.pushManager.getSubscription())
         .then(sub=>sub?.unsubscribe()).catch(()=>undefined);
     }
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setIsLoggedIn(false);
-    closeMenus();
-    navigate('/');
+    localStorage.setItem('session-change', String(Date.now()));
+    window.location.replace('/');
   };
 
   return (

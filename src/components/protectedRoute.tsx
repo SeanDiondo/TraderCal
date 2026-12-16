@@ -1,26 +1,10 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { Navigate } from 'react-router-dom';
 
-interface ProtectedRouteProps {
-  children: React.ReactNode;
+export default function ProtectedRoute({ session, children }: {
+  session: boolean | null;
+  children: ReactNode;
+}) {
+  if (session === null) return <p className="container" role="status">Checking session…</p>;
+  return session ? children : <Navigate to="/login" replace />;
 }
-
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/login');
-    }
-  }, [navigate]);
-
-  const token = localStorage.getItem('token');
-  if (!token) {
-    return null;
-  }
-
-  return <>{children}</>;
-};
-
-export default ProtectedRoute;

@@ -116,3 +116,17 @@
 .status:not(:empty) {
   padding: 0.7rem;
 }
+
+.plan {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+.plan dl { margin: 12px 0 0; }
+.plan dd { font-size: 1.1rem; }
+.plan dl > div:nth-child(2) dd { color: var(--success); }
+.plan dl > div:nth-child(3) dd { color: var(--danger); }
+.plan small { font-weight: 400; }

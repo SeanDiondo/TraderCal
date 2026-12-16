@@ -1,5 +1,6 @@
 import { timingSafeEqual, verify } from 'node:crypto';
-import { verifyAuthHeader } from './auth.js';
+import { displayEvent } from './scannerPlan.js';
+import { verifyRequest } from './auth.js';
 import { signalSchema, commandSchema, calculate, type Signal, type Row } from './cryoModel.js';
 import { deliver, publicKey } from './cryoNotify.js';
 import type { PoolClient } from 'pg';
@@ -81,7 +82,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
     if (Buffer.byteLength(signedBody) > 32768 || !scannerAllowed(auth, signedBody))
       return reply(401, 'Access denied');
   }
-  const user = engine ? null : verifyAuthHeader(auth);
+  const user = engine ? null : verifyRequest(req);
   const owner = user?.userId;
   const ids = owners();
   if (engine ? !signed && !engineAllowed(auth) : !owner || !ids.includes(owner)) {
@@ -124,7 +125,9 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
         return download(rows, format);
       }
       await audit('read');
-      return Response.json({ rows, key: publicKey() }, { headers });
+      const visible = rows.filter((row: Row) => row.decision !== 'Skipped')
+        .map((row: Row) => ({ ...row, events: row.events.map(displayEvent) }));
+      return Response.json({ rows: visible, key: publicKey() }, { headers });
     }
     if (req.method !== 'POST') return reply(405, 'Unsupported method');
     if (!req.headers.get('content-type')?.startsWith('application/json')) return reply(415, 'Expected JSON');

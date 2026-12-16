@@ -23,8 +23,7 @@ const Login: React.FC = () => {
       const data = await response.json();
 
       if (data.success) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('session-change', String(Date.now()));
         window.location.assign('/journal');
       } else {
         setError(data.message || 'Login failed');

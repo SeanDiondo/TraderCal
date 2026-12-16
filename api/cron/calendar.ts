@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   try {
     const result = await syncDailyCalendar();
     return Response.json({ success: true, ...result });
-  } catch (error) {
-    return Response.json({ success: false, message: error instanceof Error ? error.message : 'Calendar sync failed' }, { status: 502 });
+  } catch {
+    return Response.json({ success: false, message: 'Calendar sync failed' }, { status: 502 });
   }
 }

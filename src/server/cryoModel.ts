@@ -1,6 +1,8 @@
-import Decimal from 'decimal.js-light';
+import * as decimal from 'decimal.js-light';
 import { z } from 'zod';
 
+// The package exposes a CommonJS constructor in Node and a default export in Vite.
+const Decimal = decimal.Decimal ?? decimal.default;
 const id = z.string().regex(/^[A-Za-z0-9_.:-]{1,96}$/);
 const time = z.iso.datetime({ offset: true }).refine((v) => Date.parse(v) <= Date.now() + 60000);
 const price = z.number().positive().max(1e12);

@@ -75,11 +75,8 @@ const Journal: React.FC = () => {
   useEffect(() => {
     const fetchTrades = async () => {
       try {
-        const token = localStorage.getItem('token');
         const response = await fetch('/api/journal', {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
+          cache: 'no-store',
         });
         const data: JournalResponse = await response.json();
         if (data.success) {
@@ -99,8 +96,7 @@ const Journal: React.FC = () => {
         } else {
           setLoadError(data.message || 'Could not load journal entries.');
         }
-      } catch (error) {
-        console.error('Error fetching trades:', error);
+      } catch {
         setLoadError('Could not load journal entries. Check your connection and retry.');
       } finally {
         setLoadingTrades(false);
@@ -114,13 +110,13 @@ const Journal: React.FC = () => {
   useEffect(() => {
     const fetchExchangeRate = async () => {
       try {
-        const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+        const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD', { credentials: 'omit', referrerPolicy: 'no-referrer' });
         const data = await response.json();
         if (data.rates && data.rates.PHP) {
           setUsdToPhpRate(data.rates.PHP);
         }
-      } catch (error) {
-        console.error('Failed to fetch exchange rate, using default:', error);
+      } catch {
+        // Keep the default conversion rate if the public feed is offline.
       }
     };
 
@@ -134,7 +130,6 @@ const Journal: React.FC = () => {
     setSaveError(null);
     
     try {
-      const token = localStorage.getItem('token');
       const conversionRate = editingId
         ? Number(formData.usdToPhp) || usdToPhpRate
         : usdToPhpRate;
@@ -152,7 +147,6 @@ const Journal: React.FC = () => {
         method: editingId ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify(entry),
       });
@@ -178,8 +172,7 @@ const Journal: React.FC = () => {
       else setCurrentPage(1);
       setEditingId(null);
       setShowForm(false);
-    } catch (error) {
-      console.error('Error saving trade:', error);
+    } catch {
       setSaveError('Could not save the trade. Please check your connection and try again.');
     }
   };
@@ -207,12 +200,9 @@ const Journal: React.FC = () => {
     if (!confirmed) return;
 
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch(`/api/journal/${id}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
+        cache: 'no-store',
       });
       const data = await response.json();
       if (data.success) {
@@ -222,8 +212,7 @@ const Journal: React.FC = () => {
       } else {
         alert('Failed to delete trade. Please try again.');
       }
-    } catch (error) {
-      console.error('Error deleting trade:', error);
+    } catch {
       alert('Error deleting trade. Please try again.');
     }
   };

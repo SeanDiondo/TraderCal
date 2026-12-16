@@ -8,6 +8,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { handle, scannerAllowed } from '../src/server/cryo.ts';
 import { calculate, signalSchema, type Signal } from '../src/server/cryoModel.ts';
 import { deliver } from '../src/server/cryoNotify.ts';
+import { scannerPlan } from '../src/server/scannerPlan.ts';
 import { createAuthToken } from '../src/server/auth.ts';
 
 const event: Signal = {
@@ -98,6 +99,7 @@ test('migration, private feed, replay, immutable features, ownership and exports
   assert.equal(sends, 2);
   const confirmed = {
     ...event,
+    scannerNote: 'Entry reference (next open) 101.33\nPossible TP -3 110.99\nPossible SL opposite 95.12\nPrivate scanner text',
     stage: 'confirmed',
     at: '2025-04-01T19:00:00Z',
     closes: 4,
@@ -116,7 +118,11 @@ test('migration, private feed, replay, immutable features, ownership and exports
   assert.equal(sends, 8);
   assert.equal((await call(token(2), { action: 'decide', decision: 'Watching', signal: 's1' })).status, 200);
   assert.equal((await call(token(1), { action: 'decide', decision: 'Skipped', signal: 's1' })).status, 200);
-  assert.equal((await (await call(token(2))).json()).rows[0].decision, 'Watching');
+  const feed = await (await call(token(2))).json();
+  assert.equal(feed.rows[0].decision, 'Watching');
+  assert.equal(feed.rows[0].events[1].plan.entry, '101.33');
+  assert.doesNotMatch(JSON.stringify(feed), /Private scanner text|scannerNote/);
+  assert.deepEqual((await (await call(token(1))).json()).rows, []);
   assert.equal((await call(key, { ...event, pair: 'EURUSD' }, 'cryo-engine')).status, 409);
   await assert.rejects(db.exec('DELETE FROM cryo_events'), /append-only/);
   const command = { action: 'trade', signal: event.signal, trade };
@@ -204,4 +210,15 @@ test('scanner signatures bind time and payload, and possible alerts need no four
   assert.ok(scannerAllowed(auth(now), body, key));
   assert.ok(!scannerAllowed(auth(now), body + ' ', key));
   assert.ok(!scannerAllowed(auth(now - 300), body, key));
+});
+
+test('reference prices preserve precision, multiple options and missing entries', () => {
+  const plan = scannerPlan([
+    'Entry reference (next open) 67,000.01', 'Possible SL edge 68,100.00',
+    'Possible SL midpoint 69,000.02', 'Possible TP -3 64,001.32', 'Possible TP -5 60,000.00',
+  ].join('\n'));
+  assert.equal(plan.entry, '67,000.01');
+  assert.equal(plan.stops.length, 2);
+  assert.equal(plan.targets.length, 2);
+  assert.equal(scannerPlan('Next open 88 back inside or through box. No entry.').entry, undefined);
 });

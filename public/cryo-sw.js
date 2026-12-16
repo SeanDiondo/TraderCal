@@ -1,6 +1,6 @@
 self.addEventListener('push', (event) => {
   event.waitUntil(
-    self.registration.showNotification('Cryogenesis', { body: event.data.json().text, icon: '/logo.png' }),
+    self.registration.showNotification('Cryogenesis', { body: 'Open TraderCal to review a private update.', icon: '/favicon.svg' }),
   );
 });
 self.addEventListener('notificationclick', (event) => {

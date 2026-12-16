@@ -38,7 +38,7 @@ export async function deliver(
   const key = publicKey();
   if (subscription && key)
     jobs.push = () =>
-      sendPush(subscription, JSON.stringify({ text }), {
+      sendPush(subscription, JSON.stringify({ text: 'A private signal update is available. Open TraderCal to review.' }), {
         TTL: 300,
         timeout: 5000,
         vapidDetails: {

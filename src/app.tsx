@@ -20,9 +20,39 @@ const Home: React.FC = () => (
 );
 
 const App: React.FC = () => {
+  const [session, setSession] = React.useState<boolean | null>(null);
+  React.useEffect(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    const controller = new AbortController();
+    let timer: number | undefined;
+    fetch('/api/auth/login', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.json())
+      .then(({ expiresAt }) => {
+        if (controller.signal.aborted) return;
+        const remaining = expiresAt - Date.now();
+        setSession(remaining > 0);
+        if (remaining > 0) timer = window.setTimeout(() => setSession(false), remaining);
+      })
+      .catch(() => { if (!controller.signal.aborted) setSession(false); });
+    const changed = (e: StorageEvent) => {
+      if (e.key === 'session-change') window.location.reload();
+    };
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener('storage', changed);
+    window.addEventListener('pageshow', restored);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, []);
   return (
     <div className="app">
-      <Navbar />
+      <Navbar isLoggedIn={session === true} />
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -31,8 +61,8 @@ const App: React.FC = () => {
           <Route path="/news" element={<News />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/cryogenesis" element={<ProtectedRoute><Cryogenesis /></ProtectedRoute>} />
-          <Route path="/journal" element={<ProtectedRoute><Journal /></ProtectedRoute>} />
+          <Route path="/cryogenesis" element={<ProtectedRoute session={session}><Cryogenesis /></ProtectedRoute>} />
+          <Route path="/journal" element={<ProtectedRoute session={session}><Journal /></ProtectedRoute>} />
           <Route path="/contact" element={<Contact />} />
         </Routes>
       </main>

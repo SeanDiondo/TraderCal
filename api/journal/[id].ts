@@ -1,11 +1,11 @@
 import { db } from '../../src/db/index.js';
 import { journal } from '../../src/db/schema.js';
 import { and, eq, isNull } from 'drizzle-orm';
-import { verifyAuthHeader } from '../../src/server/auth.js';
+import { verifyRequest } from '../../src/server/auth.js';
 import { journalPrices } from '../../src/server/journalPrices.js';
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
-  const user = verifyAuthHeader(req.headers.get('authorization') ?? undefined);
+  const user = verifyRequest(req);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
@@ -40,19 +40,19 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
         usdToPhp: String(usdToPhp),
       })
       .where(and(isNull(journal.signalId),eq(journal.id, entryId), eq(journal.userId, user.userId)))
-      .returning();
+      .returning({ id: journal.id, pnlUsd: journal.pnlUsd, usdToPhp: journal.usdToPhp });
 
     if (!result.length) return Response.json({ success: false, message: 'Journal entry not found' }, { status: 404 });
     
     return Response.json({ success: true, data: result[0] });
-  } catch (error) {
-    console.error('Error updating journal entry:', error);
+  } catch {
+    console.error('Error updating journal entry');
     return Response.json({ success: false, message: 'Error updating journal entry' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
-  const user = verifyAuthHeader(req.headers.get('authorization') ?? undefined);
+  const user = verifyRequest(req);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
@@ -70,8 +70,8 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
       .returning({ id: journal.id });
     if (!result.length) return Response.json({ success: false, message: 'Journal entry not found' }, { status: 404 });
     return Response.json({ success: true, message: 'Journal entry deleted' });
-  } catch (error) {
-    console.error('Error deleting journal entry:', error);
+  } catch {
+    console.error('Error deleting journal entry');
     return Response.json({ success: false, message: 'Error deleting journal entry' }, { status: 500 });
   }
 }

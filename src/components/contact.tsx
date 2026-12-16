@@ -35,8 +35,7 @@ const Contact: React.FC = () => {
       } else {
         setStatus('error');
       }
-    } catch (error) {
-      console.error('Error submitting form:', error);
+    } catch {
       setStatus('error');
     }
   };

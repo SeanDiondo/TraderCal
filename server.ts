@@ -4,7 +4,7 @@ import { GET as cryo } from './api/cryogenesis';
 import cors from 'cors';
 import bodyParser from 'body-parser';
 import { POST as register } from './api/auth/register';
-import { POST as login } from './api/auth/login';
+import { POST as login, GET as session, DELETE as logout } from './api/auth/login';
 import { POST as contact } from './api/contact';
 import { GET as news } from './api/news';
 import { GET as listJournal, POST as createJournalEntry } from './api/journal';
@@ -25,6 +25,11 @@ const allowedOrigins = new Set(
 app.use(cors({
   origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
 }));
+app.disable('x-powered-by');
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+});
 app.use(bodyParser.json());
 
 function bridge(handler: (request: Request) => Promise<Response>): RequestHandler {
@@ -54,6 +59,8 @@ function bridge(handler: (request: Request) => Promise<Response>): RequestHandle
 
 app.post('/api/auth/register', bridge(register));
 app.post('/api/auth/login', bridge(login));
+app.get('/api/auth/login', bridge(session));
+app.delete('/api/auth/login', bridge(logout));
 app.post('/api/contact', bridge(contact));
 app.get('/api/cryogenesis',bridge(cryo));
 app.post('/api/cryogenesis',bridge(cryo));
@@ -73,6 +80,11 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'OK', message: 'Server is running' });
 });
 
+app.use(((err, _req, res, next) => {
+  if (res.headersSent) return next(new Error("Response interrupted"));
+  res.status(err.status === 400 ? 400 : 500).json({ success: false, message: 'Request failed' });
+}) as express.ErrorRequestHandler);
+
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
   let lastCheckedMinute = '';
@@ -81,7 +93,7 @@ app.listen(PORT, () => {
     const minuteKey = manilaDate(now);
     if (isManilaSyncTime(now) && minuteKey !== lastCheckedMinute) {
       lastCheckedMinute = minuteKey;
-      void syncDailyCalendar().catch(error => console.error('Economic calendar daily sync failed:', error));
+      void syncDailyCalendar().catch(() => console.error('Economic calendar daily sync failed'));
     }
   }, 30_000);
 });

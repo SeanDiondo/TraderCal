@@ -12,10 +12,10 @@ export async function POST(req: Request) {
       return Response.json({ success: false, message: 'Name, valid email, and message are required' }, { status: 400 });
     }
 
-    const [contact] = await db.insert(contacts).values({ name, email, message }).returning();
-    return Response.json({ success: true, data: contact }, { status: 201 });
-  } catch (error) {
-    console.error('Error saving contact:', error);
+    await db.insert(contacts).values({ name, email, message });
+    return Response.json({ success: true }, { status: 201 });
+  } catch {
+    console.error('Error saving contact');
     return Response.json({ success: false, message: 'Error saving contact information' }, { status: 500 });
   }
 }

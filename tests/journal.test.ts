@@ -68,3 +68,30 @@ test('CSV includes every page, orders by date, escapes pairs and keeps missing p
   assert.equal(lines[12], '12,"2026-07-31","ABC",,,,-2.00,55.0000,-110.00,""');
   assert.equal(entries[0].date, '2026-07-31');
 });
+
+test('browser session stays in an HttpOnly cookie and rejects cross-site use', async t => {
+  process.env.DATABASE_URL = 'postgresql://test:test@localhost/test';
+  process.env.JWT_SECRET = 'test-only';
+  process.env.VERCEL = '1';
+  const { db } = await import('../src/db/index.ts');
+  const { default: bcrypt } = await import('bcryptjs');
+  const password = await bcrypt.hash('test-password', 4);
+  t.mock.method(db, 'select', () => ({ from: () => ({ where: async () =>
+    [{ id: 1, email: 'user@example.test', password }] }) }));
+  const auth = await import('../api/auth/login.ts');
+  const url = 'https://test/api/auth/login';
+  const login = await auth.POST(new Request(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'user@example.test', password: 'test-password' }),
+  }));
+  assert.deepEqual(await login.json(), { success: true });
+  const cookie = login.headers.get('set-cookie')!;
+  assert.match(cookie, /HttpOnly; SameSite=Strict; Max-Age=604800; Secure/);
+  const req = new Request(url, { headers: { cookie } });
+  assert.ok((await auth.GET(req).json()).expiresAt > Date.now());
+  const logout = auth.DELETE(req);
+  assert.match(logout.headers.get('set-cookie')!, /Max-Age=0/);
+  req.headers.set('sec-fetch-site', 'cross-site');
+  assert.equal((await auth.GET(req).json()).expiresAt, 0);
+  assert.equal(auth.DELETE(req).status, 403);
+});

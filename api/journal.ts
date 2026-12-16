@@ -2,10 +2,10 @@ import { db } from '../src/db/index.js';
 import { journal } from '../src/db/schema.js';
 import { eq, and, isNotNull, sql } from 'drizzle-orm';
 import { journalPrices } from '../src/server/journalPrices.js';
-import { verifyAuthHeader } from '../src/server/auth.js';
+import { verifyRequest } from '../src/server/auth.js';
 
 export async function GET(req: Request) {
-  const user = verifyAuthHeader(req.headers.get('authorization') ?? undefined);
+  const user = verifyRequest(req);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
@@ -14,20 +14,20 @@ export async function GET(req: Request) {
   try {
     const entries = await db.select({
       id:journal.id,date:journal.date,pair:journal.pair,pnlUsd:journal.pnlUsd,
-      usdToPhp:journal.usdToPhp,createdAt:journal.createdAt,userId:journal.userId,signalId:journal.signalId,
+      usdToPhp:journal.usdToPhp,signalId:journal.signalId,
       entryPrice: sql<string | null>`${journal.trade}->>'entry'`,
       takeProfit: sql<string | null>`${journal.trade}->>'target'`,
       stopLoss: sql<string | null>`${journal.trade}->>'initialStop'`,
     }).from(journal).where(and(eq(journal.userId, user.userId),isNotNull(journal.pnlUsd))).orderBy(journal.createdAt);
     return Response.json({ success: true, data: entries },{headers:{'Cache-Control':'private, no-store'}});
-  } catch (error) {
-    console.error('Error fetching journal entries:', error);
+  } catch {
+    console.error('Error fetching journal entries');
     return Response.json({ success: false, message: 'Error fetching journal entries' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
-  const user = verifyAuthHeader(req.headers.get('authorization') ?? undefined);
+  const user = verifyRequest(req);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
@@ -53,11 +53,11 @@ export async function POST(req: Request) {
       pair: pair.trim().toUpperCase(),
       pnlUsd: String(pnlUsd),
       usdToPhp: String(usdToPhp),
-    }).returning();
+    }).returning({ id: journal.id, pnlUsd: journal.pnlUsd, usdToPhp: journal.usdToPhp });
     
     return Response.json({ success: true, data: result[0] }, { status: 201 });
-  } catch (error) {
-    console.error('Error creating journal entry:', error);
+  } catch {
+    console.error('Error creating journal entry');
     return Response.json({ success: false, message: 'Error creating journal entry' }, { status: 500 });
   }
 }

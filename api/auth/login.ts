@@ -2,9 +2,21 @@ import { db } from '../../src/db/index.js';
 import { users } from '../../src/db/schema.js';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
-import { createAuthToken } from '../../src/server/auth.js';
+import { createAuthToken, privateHeaders, sessionCookie, sameSiteRequest, verifyRequest } from '../../src/server/auth.js';
+
+export function GET(req: Request) {
+  const user = verifyRequest(req);
+  return Response.json({ expiresAt: (user?.exp ?? 0) * 1000 }, { headers: privateHeaders });
+}
+
+export function DELETE(req: Request) {
+  if (!sameSiteRequest(req)) return new Response(null, { status: 403 });
+  return new Response(null, { status: 204, headers: { ...privateHeaders, 'Set-Cookie': sessionCookie('') } });
+}
 
 export async function POST(req: Request) {
+  if (!sameSiteRequest(req) || !req.headers.get('content-type')?.startsWith('application/json'))
+    return Response.json({ success: false, message: 'Invalid request' }, { status: 403 });
   try {
     const body = await req.json();
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -28,13 +40,11 @@ export async function POST(req: Request) {
 
     const token = createAuthToken({ userId: user[0].id, email: user[0].email });
 
-    return Response.json({ 
-      success: true, 
-      token,
-      user: { id: user[0].id, email: user[0].email, name: user[0].name }
+    return Response.json({ success: true }, {
+      headers: { ...privateHeaders, 'Set-Cookie': sessionCookie(token) },
     });
-  } catch (error) {
-    console.error('Error logging in:', error);
+  } catch {
+    console.error('Error logging in');
     return Response.json({ success: false, message: 'Error logging in' }, { status: 500 });
   }
 }

@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     }
 
     // Check if user already exists
-    const existingUser = await db.select().from(users).where(eq(users.email, email));
+    const existingUser = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
     if (existingUser.length > 0) {
       return Response.json({ success: false, message: 'User already exists' }, { status: 400 });
     }
@@ -24,19 +24,18 @@ export async function POST(req: Request) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const result = await db.insert(users).values({
+    await db.insert(users).values({
       email,
       password: hashedPassword,
       name,
-    }).returning();
+    });
 
     return Response.json({ 
       success: true, 
-      message: 'User registered successfully',
-      user: { id: result[0].id, email: result[0].email, name: result[0].name }
+      message: 'User registered successfully'
     });
-  } catch (error) {
-    console.error('Error registering user:', error);
+  } catch {
+    console.error('Error registering user');
     return Response.json({ success: false, message: 'Error registering user' }, { status: 500 });
   }
 }

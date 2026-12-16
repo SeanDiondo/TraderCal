@@ -1,7 +1,10 @@
+import css from './styles/Cryo.module.css';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { Row } from '../server/cryoModel';
-import css from './styles/Cryo.module.css';
+import type { Row as StoredRow, Signal } from '../server/cryoModel';
+import type { Plan } from '../server/scannerPlan';
+
+type Row = Omit<StoredRow, 'events'> & { events: (Signal & { plan?: Plan; reason?: string })[] };
 
 type Feed = { rows: Row[]; key?: string };
 const clock = new Intl.DateTimeFormat('en-PH', {
@@ -15,9 +18,14 @@ async function request(body?: unknown, format = '') {
   const response = await fetch('/api/cryogenesis' + format, {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
-    headers: { Authorization: 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (response.status === 401) {
+    window.location.replace('/login');
+    throw Error('Sign in again to continue');
+  }
+  if (response.status >= 500) throw Error('Cryogenesis unavailable. Please retry.');
   if (!response.ok) throw Error((await response.json()).message || 'Request failed');
   return response;
 }
@@ -112,6 +120,7 @@ function TradeEditor({ row, save }: { row: Row; save: (body: unknown) => Promise
 function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> }) {
   const s = row.events.at(-1)!;
   const confirmed = row.events.find((e) => e.stage === 'confirmed');
+  const plan = confirmed?.plan;
   const t = row.trade;
   const info = Object.assign({}, ...row.events) as typeof s;
   const levels = Object.assign({}, ...row.events.map((e) => e.fib)) as Record<string, number>;
@@ -127,11 +136,31 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
         <b>{row.decision}</b>
       </div>
       <small>
-        {row.signal} · {stamp(s.at)}
+        {stamp(s.at)}
       </small>
       {s.stage === 'stopper' && (
         <p role="alert">Market Stopper (−1.5) touched. Move your stop-loss to breakeven manually.</p>
       )}
+      {confirmed && (
+        <section aria-label="Scanner price references" className={css.plan}>
+          <strong>Scanner references</strong>
+          <dl className={css.grid}>
+            <div><dt>Entry · next open</dt><dd>{plan?.entry ?? 'Unavailable'}</dd></div>
+            <div><dt>Take profit</dt>
+              {plan?.targets.length ? plan.targets.map(({ label, price }) => (
+                <dd key={label}>{price} <small>Fib {label}</small></dd>
+              )) : <dd>Unavailable</dd>}
+            </div>
+            <div><dt>Stop loss</dt>
+              {plan?.stops.length ? plan.stops.map(({ label, price }) => (
+                <dd key={label}>{price} <small>{label}</small></dd>
+              )) : <dd>Unavailable</dd>}
+            </div>
+          </dl>
+          {!plan?.entry && <small>The scanner supplied no eligible entry for this setup.</small>}
+        </section>
+      )}
+      {s.reason && <p>{s.reason}</p>}
       <dl className={css.grid}>
         <div>
           <dt>Confirmed</dt>
@@ -150,19 +179,15 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
           <dd>{info.wave ?? '—'}</dd>
         </div>
       </dl>
-      {info.scannerNote && (
-        <details>
-          <summary>Scanner alert and reference levels</summary>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{info.scannerNote}</p>
-        </details>
-      )}
       {info.fib && (
-        <p>
-          Log Fibonacci ·{' '}
-          {Object.entries(levels)
-            .map(([level, value]) => level + ' → ' + value)
-            .join('   /   ')}
-        </p>
+        <details>
+          <summary>Log Fibonacci levels</summary>
+          <dl className={css.grid}>
+            {Object.entries(levels).map(([level, value]) => (
+              <div key={level}><dt>{level}</dt><dd>{Number(value.toPrecision(8))}</dd></div>
+            ))}
+          </dl>
+        </details>
       )}
       {t && (
         <p>
@@ -228,18 +253,7 @@ export default function Cryogenesis() {
   }
   useEffect(() => {
     const start = setTimeout(() => void run(load), 0);
-    const clear = () => {
-      setFeed(undefined);
-      setMessage('Sign in again to continue');
-    };
-    function changed(e: StorageEvent) {
-      if (!e.key || e.key === 'token') clear();
-    }
-    window.addEventListener('storage', changed);
-    return () => {
-      clearTimeout(start);
-      window.removeEventListener('storage', changed);
-    };
+    return () => clearTimeout(start);
   }, []);
   useEffect(() => {
     if (feed && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -308,7 +322,7 @@ export default function Cryogenesis() {
         <div className={css.status} role="status">
           {busy ? 'Updating…' : message}
         </div>
-        {!feed.rows.length && <p>Waiting for the first engine signal.</p>}
+        {!feed.rows.length && <p>No active signals to display.</p>}
         {feed.rows.length > 0 && !visibleRows.length && <p>All signals have been skipped.</p>}
         {visibleRows.map((row) => (
           <Card key={row.signal} row={row} save={save} />
