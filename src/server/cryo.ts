@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, verify } from 'node:crypto';
 import { verifyAuthHeader } from './auth.js';
 import { signalSchema, commandSchema, calculate, type Signal, type Row } from './cryoModel.js';
 import { deliver, publicKey } from './cryoNotify.js';
@@ -18,6 +18,18 @@ function owners() {
     ),
   ];
 }
+// Only the Lightsail service holds the matching private key.
+const scannerKey = `-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHKqiqbly2p4VDh06xTJi/wUhbp5D
+ESGUeeS1ZCTvzIpg1fQe6adSoUpueZftG12PHymNzNhE3zBat5T8BngQSg==
+-----END PUBLIC KEY-----`;
+
+export function scannerAllowed(auth: string, body: string, publicKey = scannerKey) {
+  const match = /^Scanner (\d{10})\.([A-Za-z0-9+/=]{80,104})$/.exec(auth);
+  if (!match || Math.abs(Date.now() - Number(match[1]) * 1000) > 120000) return false;
+  return verify('sha256', Buffer.from(`TraderCal.v1.${match[1]}.${body}`), publicKey, Buffer.from(match[2], 'base64'));
+}
+
 function engineAllowed(auth: string) {
   const key = process.env.CRYO_ENGINE_SECRET;
   if (!key || key.length < 32 || key === process.env.JWT_SECRET || key === process.env.CRON_SECRET)
@@ -61,10 +73,18 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
   const url = new URL(req.url);
   const engine = url.pathname === '/api/cryo-engine';
   const auth = req.headers.get('authorization') ?? '';
+  const signed = engine && auth.startsWith('Scanner ');
+  let signedBody = '';
+  if (signed) {
+    if (Number(req.headers.get('content-length')) > 32768) return reply(413, 'Request too large');
+    signedBody = await req.text();
+    if (Buffer.byteLength(signedBody) > 32768 || !scannerAllowed(auth, signedBody))
+      return reply(401, 'Access denied');
+  }
   const user = engine ? null : verifyAuthHeader(auth);
   const owner = user?.userId;
   const ids = owners();
-  if (engine ? !engineAllowed(auth) : !owner || !ids.includes(owner)) {
+  if (engine ? !signed && !engineAllowed(auth) : !owner || !ids.includes(owner)) {
     console.warn('Cryogenesis access denied', engine ? 'engine' : 'user');
     return reply(user ? 403 : 401, 'Access denied');
   }
@@ -108,7 +128,11 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
     }
     if (req.method !== 'POST') return reply(405, 'Unsupported method');
     if (!req.headers.get('content-type')?.startsWith('application/json')) return reply(415, 'Expected JSON');
-    const raw = await req.text();
+    const raw = signed ? signedBody : await req.text();
+    if (signed && raw === '{"probe":true}') {
+      const check = await q('SELECT count(*) AS owners FROM users WHERE id=ANY($1::int[])', [ids]);
+      return Response.json({ ready: Number(check.rows[0].owners) > 0 }, { headers });
+    }
     if (Buffer.byteLength(raw) > 32768) return reply(413, 'Request too large');
     const parsed = (engine ? signalSchema : commandSchema).safeParse(JSON.parse(raw));
     if (!parsed.success) {
@@ -162,7 +186,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       );
       const results = await Promise.all(
         targets.rows.map(async (r) => {
-          const statuses = await notify(input, r.id, r.subscription);
+          const statuses = await notify(input, r.id, r.subscription, undefined, signed);
           for (const state of statuses) await audit(state, input.signal, String(r.id));
           return statuses;
         }),
@@ -192,6 +216,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       ]);
       const decision = input.action === 'trade' ? 'Taken' : input.decision;
       if (input.action === 'trade') {
+        if (event.stage === 'possible') return await reject('Watch only');
         const t = input.trade;
         const values = calculate(t, event.direction);
         if (!values || Date.parse(t.enteredAt) < Date.parse(events.rows.at(-1).snapshot.at))

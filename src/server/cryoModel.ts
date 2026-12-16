@@ -17,7 +17,7 @@ export const signalSchema = z
     timeframe: z.string().regex(/^[1-9]\d{0,3}[smhdwMHDW]$/),
     direction: z.enum(['long', 'short']),
     at: time,
-    stage: z.enum(['developing', 'confirmed', 'stopper', 'invalidated']),
+    stage: z.enum(['possible', 'developing', 'confirmed', 'stopper', 'invalidated']),
     closes: z.number().int().nonnegative().optional(),
     box: z
       .strictObject({ low: price, high: price })
@@ -28,10 +28,12 @@ export const signalSchema = z
       .refine((f) => Object.keys(f).length <= 40)
       .optional(),
     momentum: label.optional(),
-    wave: label.optional(),
+    wave: z.string().max(500).optional(),
+    scannerNote: z.string().max(4000).optional(),
     wick: z.strictObject({ low: price, high: price }).optional(),
   })
   .refine((s) => {
+    if (s.stage === 'possible') return !s.closes && !!s.scannerNote;
     if (s.stage === 'developing') return s.closes === 3;
     if (s.stage === 'confirmed') return s.closes === 4;
     if (s.stage === 'invalidated') return true;

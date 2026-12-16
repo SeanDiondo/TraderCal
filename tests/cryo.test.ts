@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import type { PoolClient } from 'pg';
 import type * as webpush from 'web-push';
-import { handle } from '../src/server/cryo.ts';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { handle, scannerAllowed } from '../src/server/cryo.ts';
 import { calculate, signalSchema, type Signal } from '../src/server/cryoModel.ts';
 import { deliver } from '../src/server/cryoNotify.ts';
 import { createAuthToken } from '../src/server/auth.ts';
@@ -153,6 +154,8 @@ test('Telegram and browser transport success and rejection, no live messages', a
     );
   assert.match(post.mock.calls[2].arguments[1].body, /breakeven/);
   assert.equal(send.mock.callCount(), 4);
+  assert.deepEqual(await deliver(event, 1, undefined, undefined, true), []);
+  assert.equal(post.mock.callCount(), 4);
   post.mock.mockImplementation(async () => Response.json({ ok: false }));
   send.mock.mockImplementation(async () => {
     throw Error();
@@ -161,4 +164,18 @@ test('Telegram and browser transport success and rejection, no live messages', a
     'telegram.failed',
     'push.failed',
   ]);
+});
+
+test('scanner signatures bind time and payload, and possible alerts need no four-close claim', () => {
+  const keys = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const key = keys.publicKey.export({ format: 'pem', type: 'spki' }).toString();
+  const possible = { ...event, stage: 'possible', closes: undefined, scannerNote: 'Watch only' };
+  assert.equal(signalSchema.safeParse(possible).success, true);
+  const body = JSON.stringify(possible);
+  const now = Math.floor(Date.now() / 1000);
+  const auth = (ts: number) => 'Scanner ' + ts + '.' + sign('sha256',
+    Buffer.from('TraderCal.v1.' + ts + '.' + body), keys.privateKey).toString('base64');
+  assert.ok(scannerAllowed(auth(now), body, key));
+  assert.ok(!scannerAllowed(auth(now), body + ' ', key));
+  assert.ok(!scannerAllowed(auth(now - 300), body, key));
 });

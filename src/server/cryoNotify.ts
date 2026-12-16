@@ -2,6 +2,7 @@ import * as webpush from 'web-push';
 import type { Signal } from './cryoModel.js';
 
 const messages = {
+  possible: 'Possible trade · Watch only',
   developing: 'Developing · 3 consecutive breakout closes',
   confirmed: 'Confirmed · 4 consecutive breakout closes',
   stopper: 'Market Stopper (−1.5) wick contact · Move your stop-loss to breakeven manually.',
@@ -17,12 +18,13 @@ export async function deliver(
   owner: number,
   subscription?: webpush.PushSubscription,
   sendPush = webpush.sendNotification,
+  skipTelegram = false,
 ) {
   const text = [event.pair, event.timeframe, event.direction, messages[event.stage], event.at].join(' · ');
   const jobs: Record<string, () => Promise<unknown>> = {};
   const chat = process.env['CRYO_TELEGRAM_CHAT_' + owner];
   const token = process.env.CRYO_TELEGRAM_TOKEN;
-  if (chat && token)
+  if (!skipTelegram && chat && token)
     jobs.telegram = async () => {
       const res = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
         method: 'POST',

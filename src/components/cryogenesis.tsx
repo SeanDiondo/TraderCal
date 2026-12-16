@@ -150,6 +150,12 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
           <dd>{info.wave ?? '—'}</dd>
         </div>
       </dl>
+      {info.scannerNote && (
+        <details>
+          <summary>Scanner alert and reference levels</summary>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{info.scannerNote}</p>
+        </details>
+      )}
       {info.fib && (
         <p>
           Log Fibonacci ·{' '}
@@ -192,7 +198,7 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
           Forex calculator
         </Link>
       </div>
-      <TradeEditor row={row} save={save} />
+      {s.stage === 'possible' ? <p>Watch only · No confirmed entry</p> : <TradeEditor row={row} save={save} />}
     </article>
   );
 }
