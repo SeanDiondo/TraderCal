@@ -28,8 +28,7 @@ const fields = {
   target: 'Take profit',
   size: 'Position size (units)',
   margin: 'Margin (USD)',
-  leverage: 'Leverage (×)',
-  fees: 'Total fees (USD)',
+  leverage: 'Leverage (×, optional)',
   exit: 'Exit price',
   usdToPhp: 'USD to PHP',
 };
@@ -45,8 +44,9 @@ function TradeEditor({ row, save }: { row: Row; save: (body: unknown) => Promise
           const data = new FormData(e.currentTarget);
           const trade: Record<string, unknown> = {
             status: closed ? 'Closed' : 'Open',
-            notes: data.get('notes'),
-            screenshots: String(data.get('screenshots')).split(/\s+/).filter(Boolean),
+            leverage: null,
+            notes: String(data.get('notes') ?? '').trim() || null,
+            screenshots: String(data.get('screenshots')).trim() ? String(data.get('screenshots')).split(/\s+/).filter(Boolean) : null,
           };
           for (const name of Object.keys(fields)) if (data.get(name)) trade[name] = Number(data.get(name));
           for (const name of ['enteredAt', 'rftAt'])
@@ -54,7 +54,7 @@ function TradeEditor({ row, save }: { row: Row; save: (body: unknown) => Promise
           void save({ action: 'trade', signal: row.signal, trade });
         }}
       >
-        <p>Linear USD trades only. Net P&L uses price change × units, adjusted for direction, less fees.</p>
+        <p>Linear USD trades only. Open trades stay here until closed. Closed trades appear in the Trading Journal.</p>
         <div className={css.grid}>
           <label>
             Status
@@ -89,20 +89,20 @@ function TradeEditor({ row, save }: { row: Row; save: (body: unknown) => Promise
                   type="number"
                   min="0"
                   step="any"
-                  required
-                  defaultValue={t?.[name as keyof typeof fields]}
+                  required={name !== 'leverage'}
+                  defaultValue={t?.[name as keyof typeof fields] ?? ''}
                 />
               </label>
             ),
           )}
         </div>
         <label>
-          Notes
-          <textarea name="notes" maxLength={3000} defaultValue={t?.notes} />
+          Notes (optional)
+          <textarea name="notes" maxLength={3000} defaultValue={t?.notes ?? ''} />
         </label>
         <label>
-          Screenshot links (up to five private HTTPS URLs, one per line)
-          <textarea name="screenshots" defaultValue={t?.screenshots.join('\n')} />
+          Screenshot links (optional, up to five private HTTPS URLs, one per line)
+          <textarea name="screenshots" defaultValue={t?.screenshots?.join('\n')} />
         </label>
         <button type="submit">Save to journal</button>
       </form>
@@ -170,7 +170,7 @@ function Card({ row, save }: { row: Row; save: (body: unknown) => Promise<void> 
           {row.pnl_usd === null ? 'Unrealized' : 'Net USD ' + row.pnl_usd}
         </p>
       )}
-      {t?.screenshots.map((url, i) => (
+      {t?.screenshots?.map((url, i) => (
         <p key={i}>
           <a href={url} target="_blank" rel="noreferrer">
             Screenshot {i + 1}
@@ -278,6 +278,7 @@ export default function Cryogenesis() {
       setMessage(key ? 'Push enabled on this browser' : 'Push disabled');
     });
   }
+  const visibleRows = feed?.rows.filter(row => row.decision !== 'Skipped') ?? [];
   if (!feed)
     return (
       <p className="container" role="status">
@@ -308,7 +309,8 @@ export default function Cryogenesis() {
           {busy ? 'Updating…' : message}
         </div>
         {!feed.rows.length && <p>Waiting for the first engine signal.</p>}
-        {feed.rows.map((row) => (
+        {feed.rows.length > 0 && !visibleRows.length && <p>All signals have been skipped.</p>}
+        {visibleRows.map((row) => (
           <Card key={row.signal} row={row} save={save} />
         ))}
       </fieldset>

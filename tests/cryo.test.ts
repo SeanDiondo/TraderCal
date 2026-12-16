@@ -134,6 +134,32 @@ test('migration, private feed, replay, immutable features, ownership and exports
     assert.match(await (await call(token(1), undefined, path)).text(), /private/);
     assert.doesNotMatch(await (await call(token(2), undefined, path)).text(), /private/);
   }
+  // Follow an open trade through the actual realized-journal read endpoint.
+  process.env.DATABASE_URL = 'postgresql://test:test@localhost/test';
+  const { drizzle } = await import('drizzle-orm/pglite');
+  const local = drizzle(db);
+  const { db: journalDb } = await import('../src/db/index.ts');
+  t.mock.method(journalDb, 'select', local.select.bind(local));
+  const { GET } = await import('../api/journal.ts');
+  const realized = async () => (await (await GET(new Request('https://test/api/journal', {
+    headers: { authorization: 'Bearer ' + token(2) },
+  }))).json()).data;
+  const minimal = { ...trade, leverage: null, notes: null, screenshots: null, fees: undefined };
+  const open = { ...minimal, status: 'Open', exit: undefined, usdToPhp: undefined };
+  assert.equal((await call(token(2), { ...command, trade: open })).status, 200);
+  assert.deepEqual(await realized(), []);
+  const saved = (await (await call(token(2))).json()).rows[0].trade;
+  assert.deepEqual([saved.status, saved.leverage, saved.notes, saved.screenshots, saved.fees],
+    ['Open', null, null, null, 0]);
+  for (let i = 0; i < 2; i++)
+    assert.equal((await call(token(2), { ...command, trade: minimal })).status, 200);
+  const entries = await realized();
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].signalId, event.signal);
+  assert.equal(Number(entries[0].pnlUsd), 30);
+  assert.equal(entries[0].date, '2025-04-02');
+  assert.equal((await call(token(1), { ...command, trade: minimal })).status, 200);
+  assert.equal((await (await call(token(1))).json()).rows[0].pnl_usd, '29.00');
   await db.exec("update cryo_limits set hits=100 where actor='1'");
   assert.equal((await call(token(1))).status, 429);
 });

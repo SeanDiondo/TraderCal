@@ -217,7 +217,10 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       const decision = input.action === 'trade' ? 'Taken' : input.decision;
       if (input.action === 'trade') {
         if (event.stage === 'possible') return await reject('Watch only');
-        const t = input.trade;
+        const t = {
+          ...input.trade,
+          fees: input.trade.fees ?? existing.rows[0]?.trade?.fees ?? 0,
+        };
         const values = calculate(t, event.direction);
         if (!values || Date.parse(t.enteredAt) < Date.parse(events.rows.at(-1).snapshot.at))
           return await reject('Check entry time, risk, target and P&L');

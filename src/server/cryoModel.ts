@@ -50,13 +50,13 @@ const tradeSchema = z
     target: price,
     size: price,
     margin: price,
-    leverage: price,
-    fees: z.number().nonnegative().max(1e8),
+    leverage: price.nullish(),
+    fees: z.number().nonnegative().max(1e8).optional(),
     status: z.enum(['Open', 'Closed']),
     exit: price.optional(),
     usdToPhp: price.max(999999).min(0.0001).optional(),
     rftAt: time.optional(),
-    notes: z.string().max(3000),
+    notes: z.string().max(3000).nullish(),
     screenshots: z
       .array(
         z
@@ -67,7 +67,7 @@ const tradeSchema = z
             return !u.username && !u.password;
           }),
       )
-      .max(5),
+      .max(5).nullish(),
   })
   .refine(
     (t) =>
@@ -125,7 +125,7 @@ export function calculate(t: Trade, direction: Signal['direction']) {
           .minus(t.entry)
           .times(sign)
           .times(t.size)
-          .minus(t.fees)
+          .minus(t.fees ?? 0)
           .toFixed(2, Decimal.ROUND_HALF_UP);
   if (pnl !== null && Math.abs(Number(pnl)) >= 1e8) return null;
   return { rr: reward.div(risk).toNumber(), pnl };
