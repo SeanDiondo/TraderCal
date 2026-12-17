@@ -3,7 +3,7 @@ import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell,
   Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { calculateJournalAnalytics, filterJournalTrades, journalPnlInCurrency } from '../utils/journalAnalytics';
+import { calculateJournalAnalytics, filterJournalTrades, journalPairGroup, journalPnlInCurrency } from '../utils/journalAnalytics';
 import type { JournalCurrency, JournalTrade } from '../utils/journalAnalytics';
 import styles from './styles/Journal.module.css';
 
@@ -36,7 +36,7 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
     start.setDate(start.getDate() - (range === 'today' ? 0 : Number(range) - 1));
     return { from: localDate(start), to: today };
   }, [range, from, to, today]);
-  const pairs = [...new Set(trades.map((trade) => trade.pair.trim().toUpperCase()).filter(Boolean))].sort();
+  const pairs = [...new Set(trades.map((trade) => journalPairGroup(trade.pair)).filter(Boolean))].sort();
   const filtered = filterJournalTrades(trades, bounds, pair);
   const convertedTrades = currency === 'PHP' ? filtered.filter((trade) => journalPnlInCurrency(trade, currency) !== null) : filtered;
   const outcomesStats = calculateJournalAnalytics(filtered);
@@ -155,7 +155,7 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
             <table><thead><tr><th>Date</th><th>Pair</th><th>Net P&amp;L</th></tr></thead>
               <tbody>{filtered.slice(-7).reverse().map(trade => {
                 const amount = journalPnlInCurrency(trade,currency);
-                return <tr key={trade.id}><td>{tick(trade.date.slice(0,10))}</td><td>{trade.pair}</td>
+                return <tr key={trade.id}><td>{tick(trade.date.slice(0,10))}</td><td>{journalPairGroup(trade.pair)}</td>
                   <td className={trade.pnlUsd < 0 ? styles.negative : trade.pnlUsd > 0 ? styles.positive : undefined}>
                     <strong>{amount === null ? '—' : money(amount)}</strong></td></tr>;
               })}</tbody>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateJournalAnalytics, filterJournalTrades, journalPnlInCurrency } from './journalAnalytics.ts';
+import { calculateJournalAnalytics, filterJournalTrades, journalPairGroup, journalPnlInCurrency } from './journalAnalytics.ts';
 import type { JournalTrade } from './journalAnalytics.ts';
 
 const records: JournalTrade[] = [
@@ -73,4 +73,21 @@ test('converts each record using its saved exchange rate without mutating source
 
 test('does not claim a PHP value when a record lacks a valid stored rate', () => {
   assert.equal(journalPnlInCurrency({ ...records[0], usdToPhp: 0 }, 'PHP'), null);
+});
+
+test('group USD and USDT quotes without losing trades or changing the recorded symbol', () => {
+  const trades = ['XAU', 'XAUUSD', 'XAUUSDT', ' xau/usdt ', 'HBAR-USD', 'HBARUSDT'].map(
+    (pair, index) => ({ ...records[0], pair, id: String(index + 1), pnlUsd: index - 1 }),
+  );
+  assert.deepEqual(calculateJournalAnalytics(trades).byPair, [
+    { pair: 'HBAR', pnl: 7 }, { pair: 'XAU', pnl: 2 },
+  ]);
+  for (const alias of ['XAU', 'xauusd', 'XAU/USDT']) {
+    const filtered = filterJournalTrades(trades, {}, alias);
+    assert.equal(filtered.length, 4);
+    assert.equal(filtered[2].pair, 'XAUUSDT');
+    assert.equal(calculateJournalAnalytics(filtered).netPnl, 2);
+  }
+  assert.deepEqual(['EUR/USD', 'EURJPY', 'BTCUSDT', 'BTCDOMUSDT', 'AAVEUSDT', 'BTCETH'].map(journalPairGroup),
+    ['EURUSD', 'EURJPY', 'BTC', 'BTCDOM', 'AAVE', 'BTCETH']);
 });

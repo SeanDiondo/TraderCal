@@ -33,17 +33,29 @@ const compareIds = (left: string, right: string) => {
     : left.localeCompare(right);
 };
 
+// Keep currency crosses explicit. Group dollar-quoted assets by their full ticker.
+const forexBases = new Set(['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'JPY', 'CHF', 'USD']);
+
+export function journalPairGroup(raw: string): string {
+  const symbol = raw.trim().toUpperCase();
+  const match = /^([A-Z0-9]{2,})[\s/_-]*(USDT?)$/.exec(symbol);
+  if (!match) return symbol;
+  const base = match[1];
+  return forexBases.has(base) ? base + 'USD' : base;
+}
+
 export function filterJournalTrades(
   trades: JournalTrade[],
   bounds: DateBounds,
   pair: string,
 ): JournalTrade[] {
+  const selected = journalPairGroup(pair);
   const unique = new Map<string, JournalTrade>();
   for (const trade of trades) {
     if (!trade || !trade.id || !Number.isFinite(trade.pnlUsd)) continue;
     const date = dateKey(trade.date);
     if (!date || (bounds.from && date < bounds.from) || (bounds.to && date > bounds.to)) continue;
-    if (pair && trade.pair.trim().toUpperCase() !== pair) continue;
+    if (selected && journalPairGroup(trade.pair) !== selected) continue;
     if (!unique.has(trade.id)) unique.set(trade.id, trade);
   }
   return [...unique.values()].sort((a, b) =>
@@ -83,7 +95,7 @@ export function calculateJournalAnalytics(
     if (!date) continue;
     const month = date.slice(0, 7);
     monthly.set(month, (monthly.get(month) ?? 0) + getPnl(trade));
-    const asset = trade.pair.trim().toUpperCase() || 'Unknown';
+    const asset = journalPairGroup(trade.pair) || 'Unknown';
     byPair.set(asset, (byPair.get(asset) ?? 0) + getPnl(trade));
   }
 
