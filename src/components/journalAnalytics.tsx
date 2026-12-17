@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell,
   Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { calculateJournalAnalytics, filterJournalTrades, journalPnlInCurrency } from '../utils/journalAnalytics';
@@ -20,7 +20,7 @@ function ChartPanel({ title, note, children }: { title: string; note?: string; c
   return <section className={styles.analysisChart}><h3>{title}</h3>{note && <p>{note}</p>}<div className={styles.analysisChartBody}>{children}</div></section>;
 }
 
-export default function JournalAnalytics({ trades, loading, error, currency, onCurrencyChange }: { trades: JournalTrade[]; loading: boolean; error: string | null; currency: JournalCurrency; onCurrencyChange: (currency: JournalCurrency) => void }) {
+export default function JournalAnalytics({ trades, loading, error, currency, onCurrencyChange, openLog }: { openLog: (month:string) => void; trades: JournalTrade[]; loading: boolean; error: string | null; currency: JournalCurrency; onCurrencyChange: (currency: JournalCurrency) => void }) {
   const [range, setRange] = useState<Range>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -55,19 +55,34 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
     { name: 'Gross wins', value: stats.grossProfit, color: 'var(--success)' },
     { name: 'Gross losses', value: -stats.grossLoss, color: 'var(--danger)' },
   ].filter((item) => item.value !== 0);
-  const amountAxis = (value: number) => currency === 'USD' ? `$${value}` : `₱${value}`;
+  const amountAxis = (value: number) => new Intl.NumberFormat('en-US', {style:'currency',currency,currencyDisplay:'narrowSymbol',notation:'compact',maximumFractionDigits:1}).format(value);
   const metricSelection = (card: string, graph: SelectedGraph) => () => {
     setSelectedCard(card);
     setSelectedGraph(graph);
   };
-  const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  const monthLabel = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   const maxDrawdownText = convertedTrades.length ? money(stats.maxDrawdown) : '—';
   const latestMonth = stats.monthly.at(-1);
 
+  const daily = new Map<string, number>();
+  for (const trade of convertedTrades) {
+    const date = trade.date.slice(0,10);
+    daily.set(date,(daily.get(date) ?? 0) + (journalPnlInCurrency(trade,currency) ?? 0));
+  }
+  const days = Array.from(daily, ([date,pnl]) => ({date,pnl}));
+  const [calendarMonth, setCalendarMonth] = useState('');
+  const month = stats.monthly.some(m => m.month === calendarMonth) ? calendarMonth : latestMonth?.month ?? today.slice(0,7);
+  const [selectedDay, setSelectedDay] = useState('');
+  const activeDay = selectedDay.startsWith(month) && daily.has(selectedDay) ? selectedDay : '';
+  const dayCount = filtered.filter(t => t.date.slice(0,10) === activeDay).length;
+  const first = new Date(month+'-01T00:00:00');
+  const length = new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  const index = stats.monthly.findIndex(m => m.month === month);
+  const tick = (date:string) => new Date(date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
   return (
     <section className={styles.analyticsSection} aria-label="Trading performance analytics">
       <div className={styles.analyticsHeader}>
-        <div><h2 className={styles.monthsTitle}>Performance Analytics</h2><p className={styles.analyticsHint}>Select a metric to explore your realized results.</p></div>
+        <h2>Dashboard</h2>
         <div className={styles.filters}>
           <label>Date range<select value={range} onChange={(event) => setRange(event.target.value as Range)}>
             <option value="today">Today</option><option value="7">Last 7 Days</option><option value="30">Last 30 Days</option><option value="90">Last 90 Days</option><option value="all">All Time</option><option value="custom">Custom</option>
@@ -82,22 +97,28 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
       </div>
       {loading ? <div className={styles.chartEmpty} role="status">Loading journal analytics…</div> : error ? <div className={styles.analyticsNotice} role="alert">{error} <button type="button" className={styles.retryButton} onClick={() => window.location.reload()}>Retry</button></div> : <>
         <div className={styles.metricGrid}>
-          <Metric label="Total Recorded P&amp;L" value={convertedTrades.length ? money(stats.netPnl) : '—'} tone={stats.netPnl >= 0 ? 'positive' : 'negative'} selected={selectedCard === 'pnl'} onClick={metricSelection('pnl', 'equity')} detail="Select to view cumulative P&amp;L" />
-          <Metric label="Monthly P&amp;L" value={latestMonth ? money(latestMonth.pnl) : '—'} tone={latestMonth && latestMonth.pnl >= 0 ? 'positive' : 'negative'} selected={selectedCard === 'monthly'} onClick={metricSelection('monthly', 'monthly')} detail={latestMonth ? `Latest month: ${monthLabel(latestMonth.month)}` : 'No monthly data'} />
-          <Metric label="Win Rate" value={stats.winRate === null ? '—' : `${stats.winRate.toFixed(1)}%`} detail={`${stats.wins} wins · ${stats.losses} losses · ${stats.breakeven} breakeven`} selected={selectedCard === 'winRate'} onClick={metricSelection('winRate', 'outcomes')} />
-          <Metric label="Profit Factor" value={stats.profitFactor === null ? (stats.grossProfit > 0 ? '∞' : '—') : stats.profitFactor.toFixed(2)} detail="Gross wins ÷ gross losses" selected={selectedCard === 'profitFactor'} onClick={metricSelection('profitFactor', 'gross')} />
-          <Metric label="Journal Entries" value={String(stats.totalTrades)} detail="Select to inspect outcomes" selected={selectedCard === 'trades'} onClick={metricSelection('trades', 'outcomes')} />
-          <Metric label="Average Win" value={stats.averageWin === null ? '—' : money(stats.averageWin)} tone="positive" selected={selectedCard === 'averageWin'} onClick={metricSelection('averageWin', 'averages')} />
-          <Metric label="Average Loss" value={stats.averageLoss === null ? '—' : money(-stats.averageLoss)} tone="negative" selected={selectedCard === 'averageLoss'} onClick={metricSelection('averageLoss', 'averages')} />
-          <Metric label="Maximum Drawdown" value={maxDrawdownText} tone="negative" detail={`From ${currency} P&L peak`} selected={selectedCard === 'drawdown'} onClick={metricSelection('drawdown', 'drawdown')} />
-          <Metric label="Avg Risk-to-Reward" value="—" detail="Per-trade risk is not stored" disabled />
-          <Metric label="Performance by Pair" value={String(stats.byPair.length)} detail="Select to compare pairs" selected={selectedCard === 'pair'} onClick={metricSelection('pair', 'pair')} />
+          <Metric label="Net P&amp;L" value={convertedTrades.length ? money(stats.netPnl) : '—'} tone={stats.netPnl >= 0 ? 'positive' : 'negative'} selected={selectedCard === 'pnl'} onClick={metricSelection('pnl', 'equity')} detail={stats.totalTrades + " trades"} />
+          <Metric label="Monthly P&amp;L" value={latestMonth ? money(latestMonth.pnl) : '—'} tone={latestMonth && latestMonth.pnl >= 0 ? 'positive' : 'negative'} selected={selectedCard === 'monthly'} onClick={metricSelection('monthly', 'monthly')} detail={latestMonth ? `${monthLabel(latestMonth.month)}` : 'No monthly data'} />
+          <Metric label="Win rate" value={stats.winRate === null ? '—' : `${stats.winRate.toFixed(1)}%`} detail={`${stats.wins} wins · ${stats.losses} losses · ${stats.breakeven} breakeven`} selected={selectedCard === 'winRate'} onClick={metricSelection('winRate', 'outcomes')} />
+          <Metric label="Profit factor" value={stats.profitFactor === null ? (stats.grossProfit > 0 ? '∞' : '—') : stats.profitFactor.toFixed(2)} detail="Gross profit ÷ loss" selected={selectedCard === 'profitFactor'} onClick={metricSelection('profitFactor', 'gross')} />
+          <Metric label="Max drawdown" value={maxDrawdownText} tone="negative" detail="From P&amp;L peak" selected={selectedCard === 'drawdown'} onClick={metricSelection('drawdown', 'drawdown')} />
+        </div>
+        <div className={styles.explore}>
+          <button aria-pressed={selectedGraph === 'averages'} onClick={metricSelection('averages','averages')}>Avg win / loss <span className={styles.positive}>{stats.averageWin === null ? '—' : money(stats.averageWin)}</span> / <span className={styles.negative}>{stats.averageLoss === null ? '—' : money(-stats.averageLoss)}</span></button>
+          <button aria-pressed={selectedGraph === 'pair'} onClick={metricSelection('pair','pair')}>Compare pairs ↗</button>
         </div>
         {currency === 'PHP' && convertedTrades.length < filtered.length && <p className={styles.analyticsHint}>Entries without a valid stored USD/PHP rate are excluded from PHP analytics.</p>}
         {filtered.length === 0 ? <div className={styles.chartEmpty}>No journal entries match these filters.</div> : selectedGraph !== 'outcomes' && convertedTrades.length === 0 ? <div className={styles.chartEmpty}>Monetary analytics are unavailable because these entries have no valid stored conversion rates.</div> : (
           <div key={`${selectedGraph}-${currency}`} className={`${styles.analyticsGrid} ${styles.chartTransition}`}>
-            {selectedGraph === 'equity' && <ChartPanel title="Cumulative Recorded P&amp;L" note={`Cumulative P&L starts at ${currency} 0.`}>
-              <ResponsiveContainer width="100%" height="100%"><LineChart data={stats.equityCurve}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} labelFormatter={(value) => `Date: ${value}`} /><Line type="monotone" dataKey="equity" name="Cumulative P&amp;L" stroke="var(--link)" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer>
+            {selectedGraph === 'equity' && <ChartPanel title="Cumulative P&amp;L">
+              <ResponsiveContainer width="100%" height="100%"><AreaChart data={stats.equityCurve}>
+                <defs><linearGradient id="journalFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--link)" stopOpacity={0.24}/><stop offset="100%" stopColor="var(--link)" stopOpacity={0.01}/>
+                </linearGradient></defs>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={tick} minTickGap={24} />
+                <YAxis tickFormatter={amountAxis} width={58}/><Tooltip formatter={value => money(Number(value))} />
+                <Area type="linear" dataKey="equity" name="Cumulative P&amp;L" stroke="var(--link)" fill="url(#journalFill)" strokeWidth={2} dot={{r:2}} />
+              </AreaChart></ResponsiveContainer>
             </ChartPanel>}
             {selectedGraph === 'monthly' && <ChartPanel title="Monthly Recorded P&amp;L">
               <ResponsiveContainer width="100%" height="100%"><BarChart data={stats.monthly}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="month" tickFormatter={monthLabel} /><YAxis tickFormatter={amountAxis} /><Tooltip formatter={(value) => money(Number(value))} labelFormatter={(value) => monthLabel(String(value))} /><Bar dataKey="pnl" name="Net P&amp;L">{stats.monthly.map((item) => <Cell key={item.month} fill={item.pnl > 0 ? 'var(--success)' : item.pnl < 0 ? 'var(--danger)' : 'var(--muted)'} />)}</Bar></BarChart></ResponsiveContainer>
@@ -117,8 +138,52 @@ export default function JournalAnalytics({ trades, loading, error, currency, onC
             {selectedGraph === 'pair' && <ChartPanel title="Performance by Pair">
               <ResponsiveContainer width="100%" height="100%"><BarChart data={stats.byPair} layout="vertical"><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" tickFormatter={amountAxis} /><YAxis type="category" dataKey="pair" width={85} /><Tooltip formatter={(value) => money(Number(value))} /><Bar dataKey="pnl" name="Net P&amp;L">{stats.byPair.map((item) => <Cell key={item.pair} fill={item.pnl >= 0 ? 'var(--success)' : 'var(--danger)'} />)}</Bar></BarChart></ResponsiveContainer>
             </ChartPanel>}
+            <ChartPanel title="Daily net P&amp;L">
+              <ResponsiveContainer width="100%" height="100%"><BarChart data={days}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={tick} minTickGap={24}/>
+                <YAxis tickFormatter={amountAxis} width={58}/><Tooltip formatter={value => money(Number(value))}/>
+                <Bar dataKey="pnl" name="Daily P&amp;L" radius={[3,3,0,0]} maxBarSize={32}>
+                  {days.map(d => <Cell key={d.date} fill={d.pnl < 0 ? 'var(--danger)' : 'var(--success)'}/>)}
+                </Bar>
+              </BarChart></ResponsiveContainer>
+            </ChartPanel>
           </div>
         )}
+        {filtered.length > 0 && <div className={styles.lower}>
+          <section className={styles.panel}>
+            <div className={styles.panelHead}><h3>Recent trades</h3><button onClick={() => openLog('all')}>View all ↗</button></div>
+            <table><thead><tr><th>Date</th><th>Pair</th><th>Net P&amp;L</th></tr></thead>
+              <tbody>{filtered.slice(-7).reverse().map(trade => {
+                const amount = journalPnlInCurrency(trade,currency);
+                return <tr key={trade.id}><td>{tick(trade.date.slice(0,10))}</td><td>{trade.pair}</td>
+                  <td className={trade.pnlUsd < 0 ? styles.negative : trade.pnlUsd > 0 ? styles.positive : undefined}>
+                    <strong>{amount === null ? '—' : money(amount)}</strong></td></tr>;
+              })}</tbody>
+            </table>
+          </section>
+          <section className={styles.panel}>
+            <div className={styles.panelHead}>
+              <h3>P&amp;L calendar</h3>
+              <div><button disabled={index <= 0} aria-label="Previous trading month" onClick={() => setCalendarMonth(stats.monthly[index-1].month)}>‹</button>
+                <button onClick={() => openLog(month)}>{first.toLocaleDateString('en-US',{month:'short',year:'numeric'})}</button>
+                <button disabled={index >= stats.monthly.length-1} aria-label="Next trading month" onClick={() => setCalendarMonth(stats.monthly[index+1].month)}>›</button></div>
+            </div>
+            <div className={styles.calendar}>
+              {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <span key={d}>{d}</span>)}
+              {Array.from({length:first.getDay()},(_,i) => <i key={'pad'+i}/>)}
+              {Array.from({length},(_,i) => {
+                const date = month+'-'+String(i+1).padStart(2,'0');
+                const amount = daily.get(date);
+                if (amount === undefined) return <div key={date}>{i+1}</div>;
+                return <button key={date} aria-pressed={activeDay === date} aria-label={date + ' ' + money(amount)}
+                  onClick={() => setSelectedDay(date)} className={amount > 0 ? styles.up : amount < 0 ? styles.down : undefined}>
+                  {i+1}<strong>{money(amount)}</strong>
+                </button>;
+              })}
+            </div>
+            {activeDay && <div className={styles.dayDetail} role="status">{tick(activeDay)} · {money(daily.get(activeDay)!)} · {dayCount} {dayCount === 1 ? 'trade' : 'trades'}</div>}
+          </section>
+        </div>}
       </>}
     </section>
   );

@@ -28,6 +28,13 @@ interface JournalResponse {
 }
 
 const Journal: React.FC = () => {
+  const [view, setView] = useState<'Dashboard' | 'Trade log' | 'Monthly'>(
+    new URLSearchParams(location.search).has('month') ? 'Trade log' : 'Dashboard');
+  const navigation = [
+    ['Dashboard', 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+    ['Trade log', 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14'],
+    ['Monthly', 'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M8 15h2 M14 15h2'],
+  ] as const;
   const [trades, setTrades] = useState<Trade[]>([]);
   const dateField = React.useRef<HTMLInputElement>(null);
   const [showForm, setShowForm] = useState(false);
@@ -150,6 +157,7 @@ const Journal: React.FC = () => {
         : [saved, ...previous]);
       if (selectedMonth !== 'all') selectMonth(entry.date.slice(0, 7));
       else setCurrentPage(1);
+      setView("Trade log");
       setEditingId(null);
       setShowForm(false);
     } catch {
@@ -232,7 +240,8 @@ const Journal: React.FC = () => {
   }, [trades]);
 
   const ITEMS_PER_PAGE = 10;
-  const filteredTrades = selectedMonth === 'all' ? trades : months.get(selectedMonth) ?? [];
+  const filteredTrades = [...(selectedMonth === 'all' ? trades : months.get(selectedMonth) ?? [])]
+    .sort((a,b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
   const totalPages = Math.ceil(filteredTrades.length / ITEMS_PER_PAGE);
   const displayedPage = Math.min(currentPage, Math.max(totalPages, 1));
   const paginatedTrades = filteredTrades.slice(
@@ -257,59 +266,36 @@ const Journal: React.FC = () => {
     return total;
   };
 
+  const monthKeys = ['all', ...Array.from(new Set([...months.keys(), selectedMonth]))
+    .filter(m => m !== 'all').sort().reverse()];
+  const monthName = (m: string) => m === 'all' ? 'All time' :
+    parseTradeDate(m + '-01').toLocaleDateString('en-US', {month:'long', year:'numeric'});
+  const openLog = (month: string) => {
+    selectMonth(month);
+    setView('Trade log');
+    window.scrollTo(0, 0);
+  };
+  const result = (amount: number | null) => amount === null ? '—' :
+    <strong className={amount > 0 ? styles.positive : amount < 0 ? styles.negative : undefined}>
+      {amount > 0 && '+'}{formatDisplayPnl(amount)}
+    </strong>;
   return (
     <div className={styles.journal}>
-      <div className="container">
-        <h1 className={styles.title}>Trading Journal</h1>
-        <p className={styles.subtitle}>Realized performance · <Link to="/cryogenesis">Open Cryogenesis trades</Link></p>
-
-        <JournalAnalytics trades={trades} loading={loadingTrades} error={loadError} currency={displayCurrency} onCurrencyChange={setDisplayCurrency} />
-
-        <section className={styles.monthsSection} aria-label="Month journals">
-          <h2 className={styles.monthsTitle}>Month journals</h2>
-          <div className={styles.monthCardsGrid}>
-            {['all', ...Array.from(months.keys()).sort().reverse()].map(month => {
-              const entries = month === 'all' ? trades : months.get(month)!;
-              const count = entries.length;
-              const pnl = count ? sumPnl(entries) : null;
-              const wins = entries.filter(t => t.pnlUsd > 0).length;
-              const label = month === 'all' ? 'All time' :
-                parseTradeDate(month + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-              return (
-                <button key={month} type="button" className={styles.monthCard}
-                  aria-pressed={selectedMonth === month} onClick={() => selectMonth(month)}>
-                  <span className={styles.monthCardHeader}>
-                    <strong>{label}</strong>
-                    <span>{count} {count === 1 ? 'trade' : 'trades'}</span>
-                  </span>
-                  <span className={styles.monthCardStats}>
-                    <span>Net P&amp;L<strong className={pnl ? (pnl > 0 ? styles.profit : styles.loss) : undefined}>
-                      {pnl === null ? '—' : formatDisplayPnl(pnl)}
-                    </strong></span>
-                    <span>Win rate<strong>{count ? (wins / count * 100).toFixed(1) + '%' : '—'}</strong></span>
-                  </span>
-                  <span className={styles.winTrack} aria-hidden="true">
-                    <span style={{ width: count ? (wins / count * 100) + '%' : '0%' }} />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <div className={styles.journalActions}>
-          <button type="button" className={styles.addButton} disabled={loadingTrades} onClick={addTrade}>
-            {showForm ? 'Cancel' : '+ Add Trade'}
-          </button>
-          <button type="button" className={styles.exportButton}
-            disabled={!filteredTrades.length || loadingTrades || !!loadError}
-            onClick={() => downloadJournal(filteredTrades, selectedMonth)}>
-            Export CSV · {selectedMonth === 'all' ? 'All Time' :
-              parseTradeDate(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-          </button>
-        </div>
-
-        {/* Trade Form */}
+      <aside className={styles.side}>
+        <h1>Trading journal</h1>
+        <button className={styles.addButton} disabled={loadingTrades} onClick={addTrade}>
+          {showForm ? 'Cancel' : '+ Add trade'}
+        </button>
+        <nav aria-label="Journal views">
+          {navigation.map(([name,path]) => <button key={name} aria-pressed={view === name}
+            onClick={() => { setView(name); window.scrollTo(0,0); }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={path}/></svg>
+            {name}
+          </button>)}
+        </nav>
+        <Link to="/cryogenesis">Cryogenesis ↗</Link>
+      </aside>
+      <div className={styles.content}>
         {showForm && (
           <form className={styles.form} onSubmit={handleSubmit}>
             {saveError && <p className={styles.formError} role="alert">{saveError}</p>}
@@ -356,57 +342,54 @@ const Journal: React.FC = () => {
           </form>
         )}
 
-        {/* Trade Cards */}
-        <div className={styles.tradesGrid}>
-          {filteredTrades.length === 0 ? (
-            <div className={styles.noTrades}>
-              {selectedMonth === 'all' 
-                ? 'No trades recorded yet. Click "Add Trade" to start tracking.'
-                : 'No trades for this month. Select a different month or add a new trade.'}
+
+          {view === 'Dashboard' && <JournalAnalytics trades={trades} loading={loadingTrades} error={loadError}
+            currency={displayCurrency} onCurrencyChange={setDisplayCurrency} openLog={openLog} />}
+        {view !== 'Dashboard' && <>
+          <header className={styles.analyticsHeader}>
+            <h2>{view}</h2>
+            <div className={styles.filters}>
+              {view === 'Trade log' && <select aria-label="Journal month" value={selectedMonth} onChange={e => selectMonth(e.target.value)}>
+                {monthKeys.map(m => <option key={m} value={m}>{monthName(m)}</option>)}
+              </select>}
+              <div className={styles.currencyToggle}>{(['USD','PHP'] as const).map(c =>
+                <button key={c} aria-pressed={displayCurrency === c} className={displayCurrency === c ? styles.currencyActive : ''}
+                  onClick={() => setDisplayCurrency(c)}>{c}</button>)}</div>
+              {view === 'Trade log' && <button className={styles.exportButton} disabled={!filteredTrades.length || loadingTrades || !!loadError}
+                onClick={() => downloadJournal(filteredTrades, selectedMonth)}>Export CSV</button>}
             </div>
-          ) : (
-            paginatedTrades.map((trade) => (
-              <div key={trade.id} className={styles.tradeCard}>
-                <div className={styles.tradeCardHeader}>
-                  <div className={styles.tradePair}>{trade.pair}</div>
-                  <div className={`${styles.tradePnl} ${trade.pnlUsd > 0 ? styles.profit : trade.pnlUsd < 0 ? styles.loss : ''}`}>
-                    {pnlInDisplayCurrency(trade) === null ? '—' : formatDisplayPnl(pnlInDisplayCurrency(trade)!)}
-                  </div>
-                </div>
-                <div className={styles.tradeCardBody}>
-                  <div className={styles.tradeDetail}>
-                    <span className={styles.tradeDetailLabel}>Date:</span>
-                    <span className={styles.tradeDetailValue}>{formatDate(trade.date)}</span>
-                  </div>
-                  <div className={styles.tradeDetail}>
-                    <span className={styles.tradeDetailLabel}>USD/PHP:</span>
-                    <span className={styles.tradeDetailValue}>{trade.usdToPhp.toFixed(4)}</span>
-                  </div>
-                  {priceFields.map(([field, label]) => trade[field] && (
-                    <div key={field} className={styles.tradeDetail}>
-                      <span className={styles.tradeDetailLabel}>{label}</span>
-                      <span className={styles.tradeDetailValue}>{trade[field]}</span>
-                    </div>
-                  ))}
-                </div>
-                {trade.signalId ? <Link to={'/cryogenesis#'+trade.signalId}>View Cryogenesis trade</Link> : <div className={styles.tradeCardActions}>
-                  <button 
-                    className={styles.editButton}
-                    onClick={() => editTrade(trade)}
-                  >
-                    Edit
-                  </button>
-                  <button 
-                    className={styles.deleteButton}
-                    onClick={() => deleteTrade(trade.id)}
-                  >
-                    Delete
-                  </button>
-                </div>}
-              </div>
-            ))
-          )}
-        </div>
+          </header>
+          {loadingTrades ? <p role="status">Loading trades…</p> : loadError ? <p role="alert">{loadError} <button onClick={() => location.reload()}>Retry</button></p> :
+          view === 'Monthly' ? <section className={styles.panel}>
+            <div className={styles.scroll}><table>
+              <thead><tr><th>Month</th><th>Trades</th><th>Win rate</th><th>Net P&amp;L</th><th>Export</th></tr></thead>
+              <tbody>{monthKeys.map(m => {
+                const rows = m === 'all' ? trades : months.get(m) ?? [];
+                const wins = rows.filter(t => t.pnlUsd > 0).length;
+                return <tr key={m}><td><button onClick={() => openLog(m)}>{monthName(m)} ↗</button></td>
+                  <td>{rows.length}</td><td>{rows.length ? (wins / rows.length * 100).toFixed(1) + '%' : '—'}</td>
+                  <td>{result(rows.length ? sumPnl(rows) : null)}</td>
+                  <td><button disabled={!rows.length} aria-label={'Export ' + monthName(m)} onClick={() => downloadJournal(rows,m)}>CSV ↓</button></td>
+                </tr>;
+              })}</tbody>
+            </table></div>
+          </section> : <>
+          <section className={styles.panel}>
+            <div className={styles.panelHead}><h3>{filteredTrades.length} trades</h3>
+              <span>Net P&amp;L {result(filteredTrades.length ? sumPnl(filteredTrades) : null)}</span></div>
+            {filteredTrades.length ? <div className={styles.scroll} tabIndex={0} role="region" aria-label="Trade details">
+              <table className={styles.log}>
+                <thead><tr><th>Pair</th><th>Date</th><th>Net P&amp;L</th><th>Entry</th><th>Stop loss</th><th>Take profit</th><th>USD/PHP</th><th>Actions</th></tr></thead>
+                <tbody>{paginatedTrades.map(t => <tr key={t.id}>
+                  <td><strong>{t.pair}</strong></td><td>{formatDate(t.date)}</td><td>{result(pnlInDisplayCurrency(t))}</td>
+                  <td>{t.entryPrice ?? '—'}</td><td>{t.stopLoss ?? '—'}</td><td>{t.takeProfit ?? '—'}</td><td>{t.usdToPhp.toFixed(4)}</td>
+                  <td>{t.signalId ? <Link to={'/cryogenesis#'+t.signalId}>View signal ↗</Link> : <>
+                    <button onClick={() => editTrade(t)}>Edit</button>
+                    <button className={styles.negative} onClick={() => deleteTrade(t.id)}>Delete</button>
+                  </>}</td></tr>)}</tbody>
+              </table>
+            </div> : <p className={styles.chartEmpty}>No trades for this period.</p>}
+          </section>
         {totalPages > 1 && (
           <nav className={styles.pagination} aria-label="Trade pages">
             <button
@@ -430,6 +413,9 @@ const Journal: React.FC = () => {
             </button>
           </nav>
         )}
+
+          </>}
+        </>}
       </div>
     </div>
   );

@@ -1,66 +1,3 @@
-.journal {
-  min-height: 100vh;
-  padding: 40px 0;
-}
-
-.title {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--text);
-  margin: 0 0 8px;
-  text-align: left;
-}
-
-.subtitle {
-  font-size: 1rem;
-  color: var(--muted);
-  text-align: left;
-  margin-bottom: 2rem;
-}
-
-.journalActions {
-  display: flex;
-  justify-content: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 2rem;
-}
-
-.exportButton {
-  background: var(--card);
-  border: 1px solid var(--link);
-  color: var(--link);
-  border-radius: 6px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  padding: 0.75rem 1.25rem;
-  cursor: pointer;
-}
-
-.exportButton:hover:enabled { background: var(--mint); }
-.exportButton:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.addButton {
-  display: block;
-  width: 100%;
-  max-width: 200px;
-  margin: 0;
-  padding: 0.75rem 1.5rem;
-  background: var(--primary);
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.addButton:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-}
-
 .form {
   max-width: 100%;
   margin: 0 auto 2rem;
@@ -128,83 +65,6 @@
   box-shadow: var(--shadow);
 }
 
-.tradesGrid, .monthCardsGrid {
-  display: grid;
-  gap: 16px;
-}
-.tradesGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
-.tradeCard, .monthCard, .noTrades {
-  min-width: 0;
-  padding: 20px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.tradeCard { display: flex; flex-direction: column; }
-.tradeCardHeader, .tradeDetail, .monthCardHeader, .monthCardStats, .tradeCardActions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.tradeCardHeader { flex-wrap: wrap; font-size: 20px; letter-spacing: -.025em; font-weight: 700; }
-.tradeCardBody { flex: 1; margin: 12px 0; }
-.tradeDetail { padding: 6px 0; font-size: 14px; }
-.tradeDetailLabel { color: var(--muted); flex-shrink: 0; }
-.tradeDetailValue { text-align: right; font-weight: 600; }
-.profit { color: var(--success); }
-.loss, .deleteButton { color: var(--danger); }
-.tradeCardActions { padding-top: 12px; border-top: 1px solid var(--border); }
-.editButton, .deleteButton, .pageButton {
-  padding: 8px 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  font-weight: 600;
-  font-size: 14px;
-  min-height: 44px;
-  cursor: pointer;
-}
-.editButton, .deleteButton { flex: 1; }
-.editButton:hover, .pageButton:hover { background: var(--card-2); }
-.deleteButton:hover { background: var(--blush); }
-.pagination { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.pageButton:disabled { opacity: .5; cursor: default; }
-.pageStatus { font-size: 14px; }
-.noTrades { grid-column: 1 / -1; color: var(--muted); text-align: center; }
-.monthsSection { margin: 32px 0 24px; }
-.monthsTitle { font-size: 21px; margin: 0; }
-.monthCardsGrid { margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
-.monthCard { cursor: pointer; text-align: left; font: inherit; }
-.monthCard:hover { border-color: var(--link); }
-.monthCard[aria-pressed=true] { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
-.monthCardHeader span { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.monthCardStats { margin: 18px 0 14px; color: var(--muted); font-size: 13px; }
-.monthCardStats > span:last-child { text-align: right; }
-.monthCardStats strong { display: block; margin-top: 3px; font-size: 18px; }
-.monthCardStats strong:not(.profit,.loss) { color: var(--text); }
-.winTrack, .winTrack span { display: block; height: 4px; border-radius: 4px; background: var(--border); }
-.winTrack span { background: var(--link); }
-.analyticsSection {
-  margin: 0 0 2rem;
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow: var(--shadow);
-}
-
-.analyticsHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.25rem;
-  margin-bottom: 1.25rem;
-}
-
 .analyticsHint,
 .analysisChart p {
   margin: 0.35rem 0 0;
@@ -242,13 +102,6 @@
 
 .filters select:disabled { background: var(--card-2); color: var(--muted); }
 
-.metricGrid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
 .metricCard {
   min-width: 0;
   width: 100%;
@@ -267,26 +120,11 @@
 
 .metricCard:hover:not(:disabled) { border-color: var(--link); transform: translateY(-1px); }
 .metricCard:disabled { cursor: not-allowed; opacity: 0.7; }
-.metricSelected { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link), 0 0 0 3px rgba(34, 197, 94, 0.12); background: var(--mint); }
-
 .metricLabel { color: var(--muted); font-size: 0.75rem; font-weight: 700; }
 .metricValue { overflow-wrap: anywhere; color: var(--text); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .metricDetail { color: var(--muted); font-size: 0.75rem; line-height: 1.35; }
 .positive { color: var(--link); }
 .negative { color: var(--danger); }
-
-.analyticsGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.analysisChart {
-  min-width: 0;
-  padding: 1rem 0.75rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-}
 
 .analysisChart h3 { margin: 0; color: var(--text); font-size: 0.95rem; }
 .analysisChartBody { width: 100%; height: 260px; margin-top: 0.5rem; }
@@ -300,45 +138,6 @@
 .analyticsNotice { padding: 1.5rem; border-radius: 8px; background: var(--card-2); color: var(--muted); text-align: center; }
 .analyticsNotice { margin-bottom: 1rem; color: var(--danger); background: var(--blush); }
 
-@media (max-width: 1000px) {
-  .metricGrid { grid-template-columns: repeat(3, minmax(0,1fr)); }
-  .analyticsHeader { flex-direction: column; }
-  .filters { justify-content: flex-start; }
-}
-
-@media (max-width: 768px) {
-  .title {
-    font-size: 1.5rem;
-  }
-
-  .formRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .submitButton {
-    justify-self: stretch;
-  }
-
-  .tradesGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .monthCardsGrid { grid-template-columns: 1fr; gap: 10px; }
-  .monthCard { padding: 16px; }
-  .monthCardStats { margin: 10px 0; }
-  .monthCardStats strong { font-size: 16px; }
-
-  .analyticsSection { padding: 1rem 0.75rem; }
-  .metricGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
-  .metricCard { padding: 0.7rem; }
-  .metricValue { font-size: 1rem; }
-  .metricLabel { overflow-wrap: anywhere; }
-  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-  .filters select, .filters input { min-width: 0; width: 100%; }
-
-  .analysisChartBody { height: 235px; }
-}
-
 .analysisChart :global(.recharts-cartesian-axis-tick-value) { fill: var(--muted); font-size: 12px; }
 .analysisChart :global(.recharts-cartesian-grid) line { stroke: var(--border); }
 .analysisChart :global(.recharts-default-tooltip) {
@@ -347,11 +146,119 @@
   border-radius: 8px;
 }
 .analysisChart :global(.recharts-tooltip-cursor) { fill: var(--card-2); }
-@media (max-width: 768px) {
-  .journal { padding-top: 24px; }
-  .journalActions > button { width: 100%; max-width: none; min-height: 44px; }
-  .currencyToggle { width: 100%; }
-  .currencyToggle button { min-height: 44px; flex: 1; padding-inline: 4px; }
-  .filters label { min-width: 0; }
-  .form { padding: 16px; }
+
+.journal {
+  width: min(1440px, 95%); margin: 28px auto 48px;
+  display:grid; grid-template-columns: 192px minmax(0,1fr); gap:24px;
+  align-items:start; font-variant-numeric:tabular-nums; font-size:14px;
+}
+.content,.analyticsSection,.filters label { min-width:0; }
+.side,.panel,.analysisChart,.metricCard {
+  background:var(--card); border:1px solid var(--border); border-radius:12px;
+  box-shadow:0 2px 6px rgb(12 55 40 / 4%);
+}
+.side { position:sticky; top:calc(var(--header-height) + 18px); padding:14px; }
+.side h1 { font-size:18px; margin:6px 4px 20px; }
+.side nav { margin:16px 0; display:grid; gap:4px; }
+.side button,.side a,.exportButton,.pageButton,.explore button {
+  display:flex; gap:10px; align-items:center; min-height:40px; padding:8px 12px;
+  border:0; border-radius:7px; font-weight:600; font-size:14px; color:var(--muted);
+  background:transparent; cursor:pointer;
+}
+.side a { border-top:1px solid var(--border); border-radius:0; padding-top:16px; }
+.side .addButton { width:100%; background:var(--primary); color:white; justify-content:center; }
+.side button[aria-pressed=true],.side nav button:hover,.explore button[aria-pressed=true] { color:var(--link); background:var(--mint); }
+.journal button:disabled { opacity:.5; cursor:default; }
+.analyticsHeader,.panelHead,.explore,.pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.analyticsHeader { margin-bottom:18px; }
+.analyticsHeader h2 { font-size:26px; margin:0; }
+.filters { align-items:end; gap:10px; flex-wrap:wrap; }
+.filters label { font-size:12px; gap:4px; }
+.filters select,.filters input,.currencyToggle,.exportButton,.pageButton { height:38px; font-size:14px; border-radius:7px; background:var(--card); border:1px solid var(--border); }
+.exportButton,.pageButton { color:var(--link); }
+.metricGrid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+.metricCard { padding:16px; gap:8px; }
+.metricSelected { border-color:var(--link); box-shadow:inset 0 -3px var(--link); }
+.metricLabel { font-size:13px; font-weight:550; }
+.metricValue { font-size:clamp(19px,1.6vw,26px); letter-spacing:-.035em; }
+.metricDetail { font-size:12px; }
+.explore { margin:7px 0; }
+.explore button { font-size:12px; min-height:32px; gap:5px; padding:5px; flex-wrap:wrap; }
+.analyticsGrid,.lower { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.analysisChart { min-width:0; padding:18px 16px 8px; }
+.analysisChartBody { height:220px; margin-top:16px; }
+.lower { margin-top:16px; grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+.panel { min-width:0; overflow:hidden; }
+.panelHead { padding:12px 16px; min-height:54px; font-size:13px; }
+.panelHead h3 { font-size:16px; margin:0; }
+.panel button { color:var(--link); background:none; border:0; font:inherit; font-weight:600; padding:6px; cursor:pointer; }
+.panel button:enabled:hover,.explore button:hover { text-decoration:underline; }
+.scroll { overflow-x:auto; }
+.journal table { border-collapse:collapse; width:100%; font-size:13px; text-align:right; }
+.journal :is(td,th) { border-top:1px solid var(--border); padding:11px 14px; white-space:nowrap; }
+.journal :is(td,th):first-child { text-align:left; }
+.journal th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.045em; background:var(--card-2); }
+.journal tr:hover td { background:var(--card-2); }
+.lower table { table-layout:fixed; }
+.lower td { overflow:hidden; text-overflow:ellipsis; }
+.panel .negative { color:var(--danger); }
+.pagination { justify-content:center; margin:16px 0; }
+.calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:0 14px 14px; gap:4px; font-size:12px; }
+.calendar span { padding:8px 0; text-align:center; color:var(--muted); }
+.calendar :is(div,button) { text-align:left; display:flex; flex-direction:column; min-width:0; font-weight:400; color:var(--text); background:var(--card-2); padding:6px; border-radius:6px; min-height:49px; }
+.calendar strong { display:block; overflow-wrap:anywhere; margin-top:4px; font-size:11px; }
+.calendar button.up { background:var(--mint); color:var(--success); }
+.calendar button.down { background:var(--blush); color:var(--danger); }
+@media(max-width:1150px) {
+ .journal { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .side { position:static; display:flex; align-items:center; gap:12px; padding:10px; flex-wrap:wrap; }
+ .side nav { display:flex; margin:0 auto; }
+ .side h1 { margin:0 6px; }
+ .side a { border:none; padding:8px; }
+ .side .addButton { width:auto; }
+}
+@media(max-width:860px) {
+ .metricGrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .lower,.analyticsGrid { grid-template-columns:minmax(0,1fr); }
+ .side a { display:none; }
+ .side nav { width:100%; }
+ .side nav button { flex:1; justify-content:center; }
+ .side { justify-content:space-between; }
+}
+@media(max-width:640px) {
+ .journal { margin:12px auto 28px; width:94%; }
+ .side nav button { font-size:12px; padding:5px; min-height:44px; gap:5px; }
+ .side h1 { font-size:16px; }
+ .side .addButton { min-height:44px; }
+ .formRow { grid-template-columns:minmax(0,1fr); }
+ .form { padding:14px; }
+ .analyticsHeader h2 { font-size:21px; }
+ .filters { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+ .filters select,.filters input,.currencyToggle { min-width:0; width:100%; height:44px; }
+ .currencyToggle button { flex:1; padding:4px; }
+ .exportButton { justify-content:center; min-height:44px; }
+ .metricGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+ .metricCard { padding:12px; gap:5px; }
+ .metricCard:first-child { grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+ .explore { gap:0; }
+ .calendar { padding:0 6px 8px; gap:2px; }
+ .calendar :is(div,button) { padding:4px 2px; }
+ .calendar strong { font-size:10px; }
+ .journal :is(td,th) { padding:10px 8px; }
+ .panelHead { padding:10px; }
+ .log :is(td,th):first-child { position:sticky; left:0; background:var(--card); }
+ .analysisChart { padding:14px 8px 4px; }
+}
+@media(max-width:390px) { .side svg { display:none; } }
+
+.calendar button[aria-pressed=true] { box-shadow:inset 0 0 0 1px currentColor; }
+.calendar strong { max-width:100%; }
+.dayDetail { padding:0 14px 14px; text-align:center; font-weight:600; }
+.panelHead button { min-width:32px; min-height:36px; }
+@media(max-width:640px) {
+ .analyticsHeader label:has(.currencyToggle) { grid-column:1/-1; }
+ .calendar strong { display:none; }
+ .calendar :is(div,button) { justify-content:center; align-items:center; min-height:42px; }
+ .calendar button { font-weight:bold; font-size:14px; }
+ .calendar button::after { content:'•'; line-height:9px; }
 }
