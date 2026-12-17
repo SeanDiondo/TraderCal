@@ -130,7 +130,7 @@ const Journal: React.FC = () => {
         takeProfit: formData.takeProfit || null,
         stopLoss: formData.stopLoss || null,
       };
-      const response = await fetch(editingId ? `/api/journal/${editingId}` : '/api/journal', {
+      const response = await fetch(editingId ? `/api/journal?id=${editingId}` : '/api/journal', {
         method: editingId ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -141,9 +141,12 @@ const Journal: React.FC = () => {
         window.location.assign('/login');
         return;
       }
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        setSaveError(data.message || 'Could not save the trade. Please try again.');
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success || !data.data?.id) {
+        setSaveError(response.status === 400 && data?.message ? data.message :
+          response.status === 404 && data?.message === 'Journal entry not found'
+            ? 'Trade not found. Refresh the journal to see the latest entries.'
+            : 'The server could not confirm your save. Refresh the journal before retrying.');
         return;
       }
       const saved = {
@@ -161,7 +164,7 @@ const Journal: React.FC = () => {
       setEditingId(null);
       setShowForm(false);
     } catch {
-      setSaveError('Could not save the trade. Please check your connection and try again.');
+      setSaveError('Could not confirm the save. Refresh the journal before retrying.');
     }
   };
 
@@ -188,7 +191,7 @@ const Journal: React.FC = () => {
     if (!confirmed) return;
 
     try {
-      const response = await fetch(`/api/journal/${id}`, {
+      const response = await fetch(`/api/journal?id=${id}`, {
         method: 'DELETE',
         cache: 'no-store',
       });

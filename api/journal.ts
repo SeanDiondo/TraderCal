@@ -67,3 +67,5 @@ export async function POST(req: Request) {
     return Response.json({ success: false, message: 'Error creating journal entry' }, { status: 500 });
   }
 }
+
+export { PUT, DELETE } from './journal/[id].js';

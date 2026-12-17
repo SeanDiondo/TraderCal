@@ -19,27 +19,41 @@ test('journal routes save, read and clear prices without changing linked trades'
   await pg.exec("INSERT INTO users(email,password) VALUES ('test','x')");
   const local = drizzle(pg);
   const { db } = await import('../src/db/index.ts');
-  for (const method of ['select', 'insert', 'update'] as const) {
+  for (const method of ['select', 'insert', 'update', 'delete'] as const) {
     t.mock.method(db, method, local[method].bind(local));
   }
-  const { GET, POST } = await import('../api/journal.ts');
-  const { PUT } = await import('../api/journal/[id].ts');
+  const { GET, POST, PUT: update, DELETE: remove } = await import('../api/journal.ts');
+  const { PUT, DELETE } = await import('../api/journal/[id].ts');
   const token = createAuthToken({ userId: 1, email: 'test' });
-  const request = (method: string, body?: unknown) => new Request('https://test/api/journal', {
+  const request = (method: string, body?: unknown) => new Request('https://test/api/journal' + (['PUT', 'DELETE'].includes(method) ? '/1' : ''), {
     method, headers: { authorization: 'Bearer ' + token }, body: JSON.stringify(body),
   });
   const base = { pair: 'EURUSD', date: '2026-12-01', pnlUsd: 3, usdToPhp: 55 };
-  const params = { params: { id: '1' } };
+
   const read = async () => (await (await GET(request('GET'))).json()).data[0];
   assert.equal((await POST(request('POST', { ...base, entryPrice: '1.00340' }))).status, 201);
   assert.equal((await read()).entryPrice, '1.00340');
-  assert.equal((await PUT(request('PUT', base), params)).status, 200);
+  assert.equal((await PUT(request('PUT', base))).status, 200);
   assert.equal((await read()).entryPrice, '1.00340');
-  assert.equal((await PUT(request('PUT', { ...base, entryPrice: null, takeProfit: 2, stopLoss: 1 }), params)).status, 200);
+  assert.equal((await PUT(request('PUT', { ...base, entryPrice: null, takeProfit: 2, stopLoss: 1 }))).status, 200);
   const edited = await read();
   assert.deepEqual([edited.entryPrice, edited.takeProfit, edited.stopLoss], [null, '2', '1']);
+  const byId = (method: string, id: string, body?: unknown) => new Request(
+    'https://test/api/journal?id=' + id, request(method, body));
+  assert.equal((await update(byId('PUT', 'invalid', base))).status, 400);
+  assert.equal((await remove(byId('DELETE', '0'))).status, 400);
+  const hbar = { date: '2026-12-12', pair: 'HBAR', pnlUsd: -2.17, usdToPhp: 64.1,
+    entryPrice: null, stopLoss: null, takeProfit: null };
+  assert.equal((await update(byId('PUT', '1', hbar))).status, 200);
+  const updated = await read();
+  assert.deepEqual([updated.pair, updated.date, Number(updated.pnlUsd), Number(updated.usdToPhp),
+    updated.entryPrice, updated.stopLoss, updated.takeProfit], ['HBAR', hbar.date, -2.17, 64.1, null, null, null]);
   await pg.exec("UPDATE journal SET signal_id='linked'");
-  assert.equal((await PUT(request('PUT', base), params)).status, 404);
+  assert.equal((await PUT(request('PUT', base))).status, 404);
+  assert.equal((await DELETE(request('DELETE'))).status, 404);
+  await pg.exec("UPDATE journal SET signal_id=NULL");
+  assert.equal((await remove(byId('DELETE', '1'))).status, 200);
+  assert.equal(await read(), undefined);
 });
 
 test('optional prices retain precision and can be cleared independently', () => {

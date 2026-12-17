@@ -69,12 +69,8 @@ app.get('/api/news', bridge(news));
 app.get('/api/cron/calendar', bridge(calendarCron));
 app.get('/api/journal', bridge(listJournal));
 app.post('/api/journal', bridge(createJournalEntry));
-app.put('/api/journal/:id', (req, _res, next) => {
-  bridge(request => updateJournalEntry(request, { params: { id: req.params.id } }))(req, _res, next);
-});
-app.delete('/api/journal/:id', (req, _res, next) => {
-  bridge(request => deleteJournalEntry(request, { params: { id: req.params.id } }))(req, _res, next);
-});
+app.put(['/api/journal', '/api/journal/:id'], bridge(updateJournalEntry));
+app.delete(['/api/journal', '/api/journal/:id'], bridge(deleteJournalEntry));
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'OK', message: 'Server is running' });

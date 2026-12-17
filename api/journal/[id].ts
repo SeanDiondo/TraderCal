@@ -4,16 +4,24 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { verifyRequest } from '../../src/server/auth.js';
 import { journalPrices } from '../../src/server/journalPrices.js';
 
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+// Use the request URL in both serverless and local handlers.
+function journalId(req: Request) {
+  const url = new URL(req.url);
+  const id = url.pathname === '/api/journal'
+    ? url.searchParams.get('id')
+    : url.pathname.match(/^\/api\/journal\/([0-9]+)\/?$/)?.[1];
+  return id && /^[1-9][0-9]{0,9}$/.test(id) && Number(id) <= 2147483647 ? Number(id) : null;
+}
+
+export async function PUT(req: Request) {
   const user = verifyRequest(req);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
   }
 
-  const { id } = params;
-  const entryId = Number(id);
-  if (!Number.isInteger(entryId) || entryId < 1) {
+  const entryId = journalId(req);
+  if (!entryId) {
     return Response.json({ success: false, message: 'Invalid journal entry ID' }, { status: 400 });
   }
 
@@ -51,16 +59,15 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request) {
   const user = verifyRequest(req);
   
   if (!user) {
     return Response.json({ success: false, message: 'Unauthorized' }, { status: 401 });
   }
 
-  const { id } = params;
-  const entryId = Number(id);
-  if (!Number.isInteger(entryId) || entryId < 1) {
+  const entryId = journalId(req);
+  if (!entryId) {
     return Response.json({ success: false, message: 'Invalid journal entry ID' }, { status: 400 });
   }
 
