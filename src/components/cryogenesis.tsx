@@ -248,7 +248,7 @@ export default function Cryogenesis() {
       setMessage(key ? 'Push enabled on this browser' : 'Push disabled');
     });
   }
-  const visibleRows = feed?.rows.filter(row => row.decision !== 'Skipped' &&
+  const visibleRows = feed?.rows.filter(row => row.decision !== 'Skipped' && (pages[0] || row.pnl_usd == null) &&
     (row.events.at(-1)?.stage === 'confirmed' || (pages[0] && row.trade && row.events.some(e => e.stage === 'confirmed')))) ?? [];
   if (!feed)
     return (
@@ -283,8 +283,7 @@ export default function Cryogenesis() {
         <div className={css.status} role="status">
           {busy ? 'Updating…' : message}
         </div>
-        {!feed.rows.length && <p>No confirmed signals to display.</p>}
-        {feed.rows.length > 0 && !visibleRows.length && <p>All signals have been skipped.</p>}
+        {!visibleRows.length && <p>No confirmed signals to display.</p>}
         {visibleRows.map((row) => (
           <Card key={row.signal} row={row} save={save} fx={fx} />
         ))}

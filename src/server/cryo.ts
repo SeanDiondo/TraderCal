@@ -128,6 +128,9 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
             AND (e.stage='confirmed' OR $2::boolean OR ($3::text IS NOT NULL AND EXISTS (
               SELECT 1 FROM journal linked WHERE linked.user_id=$1 AND linked.signal_id=e.signal)))
             AND ($2::boolean OR d.decision IS DISTINCT FROM 'Skipped')
+            AND ($2::boolean OR $3::text IS NOT NULL OR NOT EXISTS (
+              SELECT 1 FROM journal saved WHERE saved.user_id=$1 AND saved.signal_id=e.signal
+                AND saved.pnl_usd IS NOT NULL))
             AND ($3::text IS NULL OR e.signal=$3)
             AND ($4::timestamptz IS NULL OR (e.received,e.signal)<($4,$5))
             AND NOT EXISTS (SELECT 1 FROM cryo_events newer WHERE newer.signal=e.signal
