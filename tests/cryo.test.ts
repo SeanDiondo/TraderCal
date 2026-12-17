@@ -95,9 +95,15 @@ test('migration, private feed, replay, immutable features, ownership and exports
   assert.equal((await call('')).status, 401);
   assert.equal((await call(token(3))).status, 403);
   assert.equal((await call(token(1), event, 'cryo-engine')).status, 401);
-  assert.equal((await call(key, event, 'cryo-engine')).status, 200);
-  assert.equal((await (await call(key, event, 'cryo-engine')).json()).duplicate, true);
-  assert.equal(sends, 2);
+  const possible = { ...event, stage: 'possible', closes: undefined, scannerNote: 'Watch only' };
+  for (const early of [possible, event, { ...event, stage: 'invalidated' }]) {
+    assert.equal((await (await call(key, early, 'cryo-engine')).json()).ignored, true);
+  }
+  assert.equal(sends, 0);
+  assert.equal((await db.query('SELECT signal FROM cryo_events')).rows.length, 0);
+  await db.query("INSERT INTO cryo_events(signal,stage,snapshot) VALUES ('legacy','possible',$1)", [possible]);
+  assert.deepEqual((await (await call(token(2), undefined, 'cryogenesis?signal=legacy')).json()).rows, []);
+  assert.equal((await call(token(2), { action: 'trade', signal: 'legacy', trade })).status, 409);
   const confirmed = {
     ...event,
     scannerNote: 'Entry reference (next open) 101.33\nPossible TP -3 110.99\nPossible SL opposite 95.12\nPrivate scanner text',
@@ -113,18 +119,17 @@ test('migration, private feed, replay, immutable features, ownership and exports
     wick: { low: 109, high: 111 },
   };
   assert.equal((await call(key, stopper, 'cryo-engine')).status, 409);
-  for (const stage of [confirmed, stopper, { ...stopper, stage: 'invalidated' }]) {
-    assert.equal((await call(key, stage, 'cryo-engine')).status, 200);
-  }
-  assert.equal(sends, 8);
+  assert.equal((await call(key, confirmed, 'cryo-engine')).status, 200);
+  assert.equal((await (await call(key, confirmed, 'cryo-engine')).json()).duplicate, true);
+  assert.equal(sends, 2);
   assert.equal((await call(token(2), { action: 'decide', decision: 'Watching', signal: 's1' })).status, 200);
   assert.equal((await call(token(1), { action: 'decide', decision: 'Skipped', signal: 's1' })).status, 200);
   const feed = await (await call(token(2))).json();
   assert.equal(feed.rows[0].decision, 'Watching');
-  assert.equal(feed.rows[0].events[1].plan.entry, '101.33');
+  assert.equal(feed.rows[0].events[0].plan.entry, '101.33');
   assert.doesNotMatch(JSON.stringify(feed), /Private scanner text|scannerNote/);
   assert.deepEqual((await (await call(token(1))).json()).rows, []);
-  assert.equal((await call(key, { ...event, pair: 'EURUSD' }, 'cryo-engine')).status, 409);
+  assert.equal((await call(key, { ...confirmed, pair: 'EURUSD' }, 'cryo-engine')).status, 409);
   await assert.rejects(db.exec('DELETE FROM cryo_events'), /append-only/);
   const command = { action: 'trade', signal: event.signal, trade };
   assert.equal(
@@ -178,6 +183,9 @@ test('migration, private feed, replay, immutable features, ownership and exports
   const updated = (await realized()).filter((r: { signalId: string }) => r.signalId === 's2');
   assert.equal(updated.length, 1);
   assert.deepEqual([updated[0].entryPrice, Number(updated[0].pnlUsd), Number(updated[0].usdToPhp)], [null, 0, 58.25]);
+  for (const stage of [stopper, { ...stopper, stage: 'invalidated' }]) {
+    assert.equal((await call(key, stage, 'cryo-engine')).status, 200);
+  }
   await db.exec(`INSERT INTO cryo_events(signal,stage,snapshot,received)
     SELECT 'test'||n,stage,snapshot,'2030-01-01T01:01:01.123456Z' FROM cryo_events,generate_series(1,23) n
     WHERE signal='s2';
@@ -190,9 +198,9 @@ test('migration, private feed, replay, immutable features, ownership and exports
   const second = await page('?before=' + encodeURIComponent(first.next));
   assert.equal(second.next, null);
   const ids = new Set([...first.rows, ...second.rows].map(row => row.signal));
-  assert.equal(ids.size, 24);
-  assert.ok(!ids.has('test9'));
-  assert.equal((await page('?signal=s1')).rows[0].events.length, 4);
+  assert.equal(ids.size, 23);
+  assert.ok(!ids.has('test9') && !ids.has('s1') && !ids.has('legacy'));
+  assert.equal((await page('?signal=s1')).rows[0].events.length, 3);
   assert.equal((await call(token(2), undefined, 'cryogenesis?before=invalid')).status, 400);
   assert.match(await (await call(token(2), undefined, 'cryogenesis?export=jsonl')).text(), /test9/);
   const batch = async (after: number) => (await GET(new Request('https://test/api/journal?after=' + after, {

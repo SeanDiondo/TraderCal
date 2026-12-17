@@ -179,7 +179,7 @@ function Card({ row, save, fx }: CardProps) {
           Forex calculator
         </Link>
       </div>
-      {s.stage === 'possible' ? <p>Watch only · No confirmed entry</p> : <TradeEditor row={row} save={save} fx={fx} />}
+      <TradeEditor row={row} save={save} fx={fx} />
     </article>
   );
 }
@@ -248,7 +248,8 @@ export default function Cryogenesis() {
       setMessage(key ? 'Push enabled on this browser' : 'Push disabled');
     });
   }
-  const visibleRows = feed?.rows.filter(row => row.decision !== 'Skipped') ?? [];
+  const visibleRows = feed?.rows.filter(row => row.decision !== 'Skipped' &&
+    (row.events.at(-1)?.stage === 'confirmed' || (pages[0] && row.trade && row.events.some(e => e.stage === 'confirmed')))) ?? [];
   if (!feed)
     return (
       <p className="container" role="status">
@@ -265,7 +266,7 @@ export default function Cryogenesis() {
           {pages[0] && <button onClick={() => {
             history.replaceState(null, '', location.pathname);
             void run(() => load());
-          }}>All signals</button>}
+          }}>Confirmed signals</button>}
           <Link to="/journal">Trading journal</Link>
           {['csv', 'jsonl'].map((f) => (
             <button key={f} onClick={() => download(f)}>
@@ -282,7 +283,7 @@ export default function Cryogenesis() {
         <div className={css.status} role="status">
           {busy ? 'Updating…' : message}
         </div>
-        {!feed.rows.length && <p>No active signals to display.</p>}
+        {!feed.rows.length && <p>No confirmed signals to display.</p>}
         {feed.rows.length > 0 && !visibleRows.length && <p>All signals have been skipped.</p>}
         {visibleRows.map((row) => (
           <Card key={row.signal} row={row} save={save} fx={fx} />

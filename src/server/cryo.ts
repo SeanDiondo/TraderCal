@@ -124,7 +124,10 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
         `WITH page AS (
           SELECT e.signal,e.received,d.decision
           FROM cryo_events e LEFT JOIN cryo_decisions d ON d.signal=e.signal AND d.owner=$1
-          WHERE ($2::boolean OR d.decision IS DISTINCT FROM 'Skipped')
+          WHERE EXISTS (SELECT 1 FROM cryo_events c WHERE c.signal=e.signal AND c.stage='confirmed')
+            AND (e.stage='confirmed' OR $2::boolean OR ($3::text IS NOT NULL AND EXISTS (
+              SELECT 1 FROM journal linked WHERE linked.user_id=$1 AND linked.signal_id=e.signal)))
+            AND ($2::boolean OR d.decision IS DISTINCT FROM 'Skipped')
             AND ($3::text IS NULL OR e.signal=$3)
             AND ($4::timestamptz IS NULL OR (e.received,e.signal)<($4,$5))
             AND NOT EXISTS (SELECT 1 FROM cryo_events newer WHERE newer.signal=e.signal
@@ -132,7 +135,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
           ORDER BY e.received DESC,e.signal DESC LIMIT $6)
         SELECT p.signal,p.decision,j.trade,j.pnl_usd,j.date,j.usd_to_php,
           to_char(p.received AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp,
-          (SELECT jsonb_agg(snapshot ORDER BY received,stage) FROM cryo_events WHERE signal=p.signal) events
+          (SELECT jsonb_agg(snapshot ORDER BY received,stage) FROM cryo_events WHERE signal=p.signal AND stage NOT IN ('possible','developing')) events
         FROM page p LEFT JOIN journal j ON j.signal_id=p.signal AND j.user_id=$1
         ORDER BY p.received DESC,p.signal DESC`,
         [owner, !!format, focus, match?.[1] ?? null, match?.[2] ?? null, format ? null : size + 1],
@@ -166,6 +169,9 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       return reply(400, 'Check fields, timestamps and signal conditions');
     }
     const input = parsed.data;
+    // Acknowledge preliminary alerts so the bridge can discard them without retries.
+    if ('stage' in input && (input.stage === 'possible' || input.stage === 'developing'))
+      return Response.json({ accepted: true, ignored: true }, { headers });
     await q('BEGIN');
     async function reject(message: string) {
       await q('ROLLBACK');
@@ -178,6 +184,10 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
         input.signal,
       ]);
       const history: Signal[] = rows.map((r) => r.snapshot);
+      if (input.stage === 'invalidated' && !history.some(e => e.stage === 'confirmed')) {
+        await q('COMMIT');
+        return Response.json({ accepted: true, ignored: true }, { headers });
+      }
       const old = history.find((e) => e.stage === input.stage);
       if (old) {
         const same = await q('SELECT $1::jsonb=$2::jsonb AS ok', [old, input]);
@@ -192,8 +202,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
             last.pair !== input.pair ||
             last.timeframe !== input.timeframe ||
             Date.parse(input.at) < Date.parse(last.at) ||
-            last.stage === 'invalidated' ||
-            input.stage === 'developing')) ||
+            last.stage === 'invalidated')) ||
         (input.stage === 'stopper' &&
           (last?.stage !== 'confirmed' ||
             (last.fib?.['-1.5'] !== undefined && last.fib['-1.5'] !== input.fib?.['-1.5'])))
@@ -231,7 +240,7 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       await audit(input.subscription ? 'subscribe' : 'unsubscribe');
     } else {
       const signal = input.signal;
-      const events = await q('SELECT snapshot FROM cryo_events WHERE signal=$1 ORDER BY received DESC', [
+      const events = await q('SELECT snapshot FROM cryo_events WHERE signal=$1 AND stage=\'confirmed\' ORDER BY received DESC', [
         signal,
       ]);
       const event: Signal = events.rows[0]?.snapshot;
@@ -242,7 +251,6 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
       ]);
       const decision = input.action === 'decide' ? input.decision : 'Taken';
       if (input.action === 'journal') {
-        if (event.stage === 'possible') return await reject('Watch only');
         const day = (time: number) => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
         if (input.date < day(Date.parse(events.rows.at(-1).snapshot.at)) || input.date > day(Date.now()))
           return await reject('Check the trade date in Philippine time');
@@ -261,7 +269,6 @@ export async function handle(req: Request, connect: () => Promise<PoolClient>, n
           [owner, signal, event.pair, input.date, input.pnlUsd.toFixed(2), rate, trade],
         );
       } else if (input.action === 'trade') {
-        if (event.stage === 'possible') return await reject('Watch only');
         const t = {
           ...input.trade,
           fees: input.trade.fees ?? existing.rows[0]?.trade?.fees ?? 0,
